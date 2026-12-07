@@ -1,1 +1,182 @@
 # FixLanka
+
+**Snap it. We route it. AI proves it's fixed.**
+
+Citizens in Sri Lanka report broken roads, garbage, blocked drains, street lights and water leaks
+with a photo and a voice note in **Sinhala, Tamil or English**. Gemini understands the report,
+sends it to the right office, and later checks the officer's "after" photo, so a ticket is only
+closed when the fix is real. A separate **Integrity mode** lets people report bribery or police
+misconduct anonymously, with no photo needed.
+
+Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digitalisation).
+
+<p>
+  <img src="docs/screenshots/home.png" width="230" alt="Home" />
+  <img src="docs/screenshots/ai-scan.png" width="230" alt="AI scanning a report" />
+  <img src="docs/screenshots/ticket.png" width="230" alt="Fixed ticket" />
+</p>
+<img src="docs/screenshots/officer-verdict.png" width="700" alt="Officer: AI verifies the fix" />
+
+## Features
+
+| | Feature | How |
+| --- | --- | --- |
+| 📸 | Report in 3 taps | Photo → type or speak (Sinhala / Tamil / Singlish / English) → location |
+| 🧠 | AI understands it | Category, severity, size estimate, outline box on the photo, summary in 3 languages |
+| 🏢 | Routed automatically | Nearest responsible office (Pradeshiya Sabha, RDA, NWSDB, CEB…) with a fix deadline |
+| 🔁 | No duplicates | Same problem nearby joins the existing ticket ("I saw it too") |
+| 🚨 | Emergencies | Dangerous reports show 119 / 110 / 1990 / 117 call buttons |
+| 🕶️ | Privacy | Faces and number plates blurred, GPS/EXIF stripped, no account needed |
+| ✅ | AI fix verification | Before vs after photo + location check: VERIFIED, NOT FIXED or WRONG PLACE |
+| 🔔 | Notifications | Reporters, followers and nearby people are told when it's really fixed |
+| ⏰ | Escalation | Overdue tickets get a formal letter (English + Sinhala), optionally via a **Google ADK** agent |
+| 📊 | Transparency | Public dashboard: fix times, fake fixes caught, which office fixes fastest |
+| 🛡️ | Integrity mode | Anonymous bribery / misconduct complaints → AI interview → letter for CIABOC (1954) or NPC (1960) |
+
+<p>
+  <img src="docs/screenshots/map.png" width="230" alt="City map" />
+  <img src="docs/screenshots/integrity.png" width="230" alt="Integrity mode" />
+  <img src="docs/screenshots/transparency.png" width="230" alt="Transparency dashboard" />
+</p>
+
+## AI tools used
+
+| Tool | Used for |
+| --- | --- |
+| **Gemini API** (`google-genai`) | Understanding reports (image + audio + text), blurring regions, duplicate check, fix verification, letters, Integrity interview |
+| **Google ADK** | Escalation agent with two tools (find overdue tickets, escalate one) |
+| **Google Antigravity** | Development environment |
+| **Claude** (Anthropic) | Coding assistant for code and documentation |
+
+## Tech stack
+
+FastAPI · SQLAlchemy (SQLite, Postgres-ready) · Pillow · React 18 + Vite · Leaflet (CARTO dark tiles)
+
+## Run it
+
+```bash
+git clone https://github.com/Thenuga-Weerasinghe/FixLanka.git
+cd FixLanka
+python -m venv .venv
+.venv\Scripts\activate            # Mac/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env             # Mac/Linux: cp .env.example .env  — then add GEMINI_API_KEY
+uvicorn app.main:app --reload
+```
+
+| Open | What |
+| --- | --- |
+| http://localhost:8000/ | Citizen app |
+| http://localhost:8000/#/officer | Officer command center |
+| http://localhost:8000/#/admin | Admin: escalations, leaderboard, demo data, Integrity cases |
+| http://localhost:8000/#/city | Public transparency dashboard |
+| http://localhost:8000/docs | Every API endpoint, with "Try it out" |
+
+- The frontend is already built (`frontend/dist`), so **Node.js is not needed** to run it.
+  To change the screens: `cd frontend && npm install && npm run dev`, then `npm run build`.
+- **No API key?** It runs in **mock mode** (simple rules), shown by the yellow MOCK badge.
+  With `GEMINI_API_KEY` the badge turns green and real Gemini is used.
+- **Empty map?** Admin → **+ Add sample city data** adds 12 sample problems.
+- **Phone:** camera, GPS and mic need https. Run `cloudflared tunnel --url http://localhost:8000`
+  and open the https link it prints.
+- Voice notes need **ffmpeg** (`winget install ffmpeg`). Tests: `pytest -q`.
+
+## What the AI does
+
+| Step | Function (`app/ai/gemini.py`) | Google AI |
+| --- | --- | --- |
+| Understand a report (photo + voice/text in Sinhala, Tamil, Singlish, English) | `analyze_report` | Gemini, structured JSON |
+| Blur faces and number plates | `find_sensitive_regions` + `services/privacy.py` | Gemini object boxes |
+| Same problem reported twice? | `compare_same_issue` | Gemini compares 2 photos |
+| Is the fix real? | `verify_fix` | Gemini compares before / after |
+| Escalation letter (English + Sinhala) | `write_escalation_letter` | Gemini |
+| Daily escalation run | `app/ai/agents.py` | **Google ADK** agent with 2 tools |
+| Outline the problem + estimate its size | `analyze_report` (`problem_box`, `size_estimate`) | Gemini |
+| Integrity interview + complaint letter | `extract_integrity`, `write_complaint` | Gemini |
+
+If Gemini is busy (503) or rate-limited (429), every call retries (1 s, 2 s, 4 s) and then tries the
+backup models in `GEMINI_FALLBACK_MODELS`.
+
+All prompts are in `app/ai/prompts.py`. Every Gemini call returns JSON that matches
+`app/ai/schemas.py`. If Gemini fails during the demo, report intake falls back to the
+mock rules instead of crashing.
+
+## The flow
+
+1. `POST /api/reports` → AI screens it: **rejected** (with where to go instead), **emergency**
+   (returns 119 / 110 / 1990 / 117), **merged** into an existing ticket, or **created** and routed.
+2. Officer: `GET /api/offices/{id}/tickets` → `POST /api/tickets/{id}/status` (in_progress)
+   → `POST /api/tickets/{id}/fix` with the after photo.
+3. AI verdict: `fixed` closes the ticket and notifies reporters, me-toos and nearby subscribers;
+   `not_fixed`, `wrong_place` (photo taken > 60 m away) or `unclear` keeps it open.
+4. Overdue: `POST /api/admin/escalations/run` (add `?use_agent=true` for the ADK agent).
+
+## Endpoints
+
+| Who | Method + path | What |
+| --- | --- | --- |
+| Citizen | `POST /api/reports` (multipart) | `lat`, `lng`, `text`, `photos` (0–3), `audio`, `reporter_token`, `anonymous`, `contact` |
+| Citizen | `GET /api/tickets/{code}` | Ticket + full timeline |
+| Citizen | `GET /api/tickets/nearby?lat=&lng=&radius_m=1000` | Open issues near you |
+| Citizen | `POST /api/tickets/{id}/metoo` | `{"reporter_token": "..."}` |
+| Citizen | `POST /api/tickets/{id}/reopen` | `{"reporter_token": "...", "reason": "..."}` |
+| Citizen | `GET /api/my/reports?token=` | My reports |
+| Citizen | `POST /api/subscriptions` | Follow a ticket or an area: `{"token", "lat", "lng", "radius_m"}` |
+| Citizen | `GET /api/notifications?token=` | Poll every 10 s for the "phone buzzes" moment |
+| Officer | `GET /api/offices` | Pick your office (no login in the demo) |
+| Officer | `GET /api/offices/{id}/tickets` | Inbox, most urgent first |
+| Officer | `POST /api/tickets/{id}/status` | `{"status": "in_progress", "officer": "..."}` |
+| Officer | `POST /api/tickets/{id}/fix` (multipart) | `photo`, `lat`, `lng`, `officer`, `note` |
+| Officer | `PATCH /api/tickets/{id}` | Correct the AI: category, road_type, severity, office_id |
+| Admin | `POST /api/admin/escalations/run?use_agent=false` | Escalate overdue tickets |
+| Admin | `GET /api/admin/scoreboard` | Offices ranked by fix rate and speed |
+| Demo | `POST /api/admin/demo/age/{id}?days=8` | Make a ticket overdue ("fast-forward 7 days") |
+| Public | `GET /api/stats` | Dashboard numbers, per-category counts, live activity feed, latest fixes |
+| Public | `GET /api/tickets?status=&limit=` | Every ticket, for the city map |
+| Demo | `POST /api/admin/demo/seed` | Add 12 sample problems (marked "sample data") |
+| Demo | `POST /api/admin/demo/reset?confirm=DELETE` | Wipe all tickets, reports and complaints |
+| Citizen | `POST /api/integrity/start` (multipart) | Anonymous complaint: `text`, `audio`, `anonymity`, `contact` → case code + PIN + first question |
+| Citizen | `POST /api/integrity/{code}/answer` (multipart) | `pin`, `text`, `audio` → next question or `ready` |
+| Citizen | `POST /api/integrity/{code}/view` | `{"pin"}` → track the case |
+| Citizen | `POST /api/integrity/{code}/finalize` | `{"pin"}` → formal complaint (English + Sinhala) |
+| Citizen | `POST /api/integrity/{code}/mark-sent` | `{"pin"}` → status sent |
+| Admin | `GET /api/admin/integrity` | Investigator view with the same-badge pattern count |
+
+### Calling the API from JavaScript
+
+```js
+const API = "http://localhost:8000";
+const token = localStorage.getItem("reporter_token");
+
+async function sendReport({ photos, audioBlob, text, lat, lng }) {
+  const fd = new FormData();
+  fd.append("lat", lat); fd.append("lng", lng); fd.append("text", text || "");
+  photos.forEach((f) => fd.append("photos", f));
+  if (audioBlob) fd.append("audio", audioBlob, "voice.webm");
+  if (token) fd.append("reporter_token", token);
+  const res = await (await fetch(`${API}/api/reports`, { method: "POST", body: fd })).json();
+  localStorage.setItem("reporter_token", res.reporter_token);
+  return res; // res.status: created | merged | rejected | emergency
+}
+```
+
+Show `res.emergency_numbers` as big call buttons (`tel:119`) when `status === "emergency"`.
+
+## Privacy built in
+
+- Faces and number plates blurred before saving; originals are never written to disk.
+- EXIF removed (GPS, phone model); photos resized to 1600 px.
+- Reporters are anonymous by default: a random `reporter_token`, no account. Contact details,
+  if given, are never in public responses.
+
+## Bonus points checklist
+
+- Claim the Gemini credits (dashboard, last day 7 Dec) and screenshot the proof.
+- Open this project in Google Antigravity and screenshot it.
+- List every AI tool in the submission: Gemini API, Google ADK, Antigravity, and Claude (used to write code and docs).
+
+## Not built yet (good next steps)
+
+- Login for officers and admins (the demo picks an office from a list).
+- Sending complaints and notifications automatically (today: in-app + optional Telegram; complaints are sent by the citizen).
+- Live video scanning (today the AI outlines the problem on the uploaded photo).

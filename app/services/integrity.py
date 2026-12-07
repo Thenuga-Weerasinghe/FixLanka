@@ -1,0 +1,169 @@
+"""Integrity mode: anonymous complaints about bribery or misconduct by officials.
+
+The app never decides guilt and never publishes anything. It interviews the citizen,
+builds a clean complaint for the right investigating body (CIABOC or the National Police
+Commission), and lets the citizen send it themselves.
+"""
+from __future__ import annotations
+
+import hashlib
+import re
+import secrets
+import time
+from collections import defaultdict, deque
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from ..ai import gemini
+from ..ai.gemini import Media
+from ..models import IntegrityCase
+from .serialize import iso
+
+BODIES = {
+    "ciaboc": {"name": "Commission to Investigate Allegations of Bribery or Corruption (CIABOC)",
+               "short": "CIABOC", "hotline": "1954", "email": "ciaboc_gen@ciaboc.gov.lk"},
+    "npc": {"name": "National Police Commission, Public Complaints Investigation Division",
+            "short": "National Police Commission", "hotline": "1960", "email": ""},
+}
+FALSE_COMPLAINT_WARNING = ("Making a false complaint is an offence. Only report what you saw or experienced. "
+                           "The investigating body, not this app, decides what happened.")
+_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+# Rate limit kept in memory only (IP addresses are never written to the database).
+_recent: dict[str, deque] = defaultdict(deque)
+MAX_NEW_CASES_PER_HOUR = 5
+
+
+def check_rate_limit(client_ip: str) -> None:
+    q, now = _recent[client_ip], time.time()
+    while q and now - q[0] > 3600:
+        q.popleft()
+    if len(q) >= MAX_NEW_CASES_PER_HOUR:
+        raise HTTPException(429, "Too many complaints from this device in the last hour. Please try later.")
+    q.append(now)
+
+
+def _hash(salt: str, pin: str) -> str:
+    return hashlib.sha256(f"{salt}:{pin}".encode()).hexdigest()
+
+
+def get_case(db: Session, code: str, pin: str) -> IntegrityCase:
+    c = db.query(IntegrityCase).filter(IntegrityCase.code == code.upper().strip()).first()
+    if not c or not secrets.compare_digest(c.pin_hash, _hash(c.pin_salt, (pin or "").strip())):
+        raise HTTPException(404, "No case with that code and PIN.")
+    return c
+
+
+def _conversation_text(conv: list[dict]) -> str:
+    return "\n".join(f"{'Citizen' if m['role'] == 'citizen' else 'Assistant'}: {m['text']}" for m in conv)
+
+
+def _badge_key(badge: str) -> str:
+    return re.sub(r"[^A-Z0-9]", "", (badge or "").upper())
+
+
+def case_json(db: Session, c: IntegrityCase, *, for_investigator: bool = False) -> dict:
+    facts = c.facts or {}
+    body = BODIES.get(c.body, BODIES["ciaboc"])
+    urgent = bool(facts.get("still_ongoing")) and facts.get("bribe_paid") != "yes"
+    data = {
+        "case_code": c.code,
+        "status": c.status,
+        "body": c.body,
+        "body_name": body["name"],
+        "hotline": body["hotline"],
+        "email": body["email"],
+        "anonymity": c.anonymity,
+        "facts": {k: facts.get(k) for k in ("kind", "official_type", "badge_number", "rank_or_role",
+                                            "official_name", "station_or_office", "date", "time", "place",
+                                            "amount_lkr", "what_happened_en", "vehicle_numbers", "witnesses",
+                                            "still_ongoing", "bribe_paid")},
+        "missing_fields": facts.get("missing_fields", []),
+        "next_question": facts.get("next_question", "") if c.status == "interviewing" else "",
+        "conversation": c.conversation,
+        "urgent": urgent,
+        "urgent_message": (f"If the payment hasn't happened yet, call {body['short']} on {body['hotline']} now: "
+                           f"investigators can act before the money is paid.") if urgent else "",
+        "letter": c.letter or None,
+        "warning": FALSE_COMPLAINT_WARNING,
+    }
+    if for_investigator:
+        data["contact"] = c.contact if c.anonymity == "confidential" else None
+        data["created_at"] = iso(c.created_at)
+        data["same_badge_reports"] = (db.query(IntegrityCase).filter(IntegrityCase.badge_key == c.badge_key).count()
+                                      if c.badge_key else 1)
+    return data
+
+
+async def _update_from_ai(c: IntegrityCase, audio: Media | None) -> None:
+    ex = await gemini.extract_integrity(_conversation_text(c.conversation), audio)
+    conv = list(c.conversation)
+    if ex.transcript and conv:
+        conv[-1] = {**conv[-1], "text": (conv[-1]["text"] + " " + ex.transcript).strip()}
+    c.conversation = conv
+    c.facts = ex.model_dump(mode="json")
+    c.body = ex.body.value if ex.body.value != "none" else c.body
+    c.badge_key = _badge_key(ex.badge_number)
+    if ex.next_question:
+        c.conversation = [*c.conversation, {"role": "ai", "text": ex.next_question}]
+        c.status = "interviewing"
+    else:
+        c.status = "ready"
+
+
+async def start(db: Session, *, text: str, audio: Media | None, anonymity: str, contact: str | None) -> dict:
+    if not (text.strip() or audio):
+        raise HTTPException(422, "Tell us what happened, by text or voice.")
+    conv = [{"role": "citizen", "text": text.strip() or "(voice note)"}]
+    ex = await gemini.extract_integrity(_conversation_text(conv), audio)
+    if not ex.is_integrity_case:
+        return {"status": "redirect", "message": ex.redirect or "This doesn't look like misconduct by an official."}
+    pin = f"{secrets.randbelow(10**6):06d}"
+    salt = secrets.token_hex(8)
+    code = "IC-" + "".join(secrets.choice(_ALPHABET) for _ in range(8))
+    c = IntegrityCase(code=code, pin_salt=salt, pin_hash=_hash(salt, pin),
+                      anonymity="confidential" if anonymity == "confidential" else "anonymous",
+                      contact=contact if anonymity == "confidential" else None, conversation=conv)
+    if ex.transcript:
+        conv[0]["text"] = (text.strip() + " " + ex.transcript).strip()
+    c.facts = ex.model_dump(mode="json")
+    c.body = ex.body.value
+    c.badge_key = _badge_key(ex.badge_number)
+    if ex.next_question:
+        c.conversation = [*conv, {"role": "ai", "text": ex.next_question}]
+    else:
+        c.status = "ready"
+    db.add(c)
+    db.commit()
+    return case_json(db, c) | {"pin": pin, "pin_note": "Write down your case code and PIN. They are the only way "
+                                                        "to see this case again; we can't recover them."}
+
+
+async def answer(db: Session, c: IntegrityCase, *, text: str, audio: Media | None) -> dict:
+    if c.status in ("prepared", "sent"):
+        raise HTTPException(409, "This complaint is already prepared.")
+    c.conversation = [*c.conversation, {"role": "citizen", "text": text.strip() or "(voice note)"}]
+    await _update_from_ai(c, audio)
+    db.commit()
+    return case_json(db, c)
+
+
+async def finalize(db: Session, c: IntegrityCase) -> dict:
+    body = BODIES.get(c.body, BODIES["ciaboc"])
+    facts = {k: v for k, v in (c.facts or {}).items()
+             if k not in ("missing_fields", "next_question", "is_integrity_case", "redirect", "transcript",
+                          "detected_language", "body") and v not in ("", None, [])}
+    letter = await gemini.write_complaint(body["name"], c.code, facts)
+    c.letter = letter.model_dump() | {"to": body["name"], "email": body["email"], "hotline": body["hotline"]}
+    c.status = "prepared"
+    db.commit()
+    return case_json(db, c)
+
+
+def mark_sent(db: Session, c: IntegrityCase) -> dict:
+    if c.status != "prepared":
+        raise HTTPException(409, "Prepare the complaint first.")
+    c.status = "sent"
+    db.commit()
+    return case_json(db, c)

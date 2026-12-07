@@ -1,0 +1,146 @@
+import { useEffect, useState } from "react";
+import { APP_NAME, api, getToken } from "./api.js";
+import { LANGS, LangContext, useT } from "./i18n.js";
+import { Icon, Logo } from "./components/bits.jsx";
+import Home from "./pages/Home.jsx";
+import Report from "./pages/Report.jsx";
+import Ticket from "./pages/Ticket.jsx";
+import Nearby from "./pages/Nearby.jsx";
+import Activity from "./pages/Activity.jsx";
+import Integrity from "./pages/Integrity.jsx";
+import Officer from "./pages/Officer.jsx";
+import Admin from "./pages/Admin.jsx";
+import { go } from "./router.js";
+
+// Tiny hash router: #/report, #/ticket/LK-ABCDE, #/officer ...
+function useRoute() {
+  const read = () => (window.location.hash.replace(/^#/, "") || "/").split("/").filter(Boolean);
+  const [parts, setParts] = useState(read);
+  useEffect(() => {
+    const on = () => { setParts(read()); window.scrollTo(0, 0); };
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return parts;
+}
+
+function Toasts({ items, onClose }) {
+  return (
+    <div className="toasts">
+      {items.map((n) => (
+        <div key={n.id} className="toast" onClick={() => { onClose(n.id); go(n.ticket_id ? "/activity" : "/activity"); }}>
+          <span className="toast-ic">🔔</span>
+          <div><strong>{n.title}</strong><span>{n.body}</span></div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TabBar({ route, unread }) {
+  const t = useT();
+  const r = route[0] || "";
+  const tab = (path, icon, key, extra) => (
+    <a href={`#/${path}`} className={`tab ${r === path ? "on" : ""}`}>
+      <span className="tab-ic"><Icon name={icon} size={22} />{extra}</span>
+      <span>{t(key)}</span>
+    </a>
+  );
+  return (
+    <nav className="tabbar">
+      {tab("", "home", "tabHome")}
+      {tab("nearby", "map", "tabMap")}
+      <a href="#/report" className="fab" aria-label={t("tabReport")}><Icon name="plus" size={30} stroke={2.6} /></a>
+      {tab("activity", "bell", "tabActivity", unread > 0 && <em className="badge">{unread}</em>)}
+      {tab("integrity", "shield", "tabSafe")}
+    </nav>
+  );
+}
+
+function StaffNav({ route }) {
+  const item = (path, icon, label) => (
+    <a href={`#/${path}`} className={route[0] === path ? "on" : ""}><Icon name={icon} size={18} /> {label}</a>
+  );
+  return (
+    <nav className="staffnav">
+      {item("officer", "list", "Officer")}
+      {item("admin", "chart", "Transparency & admin")}
+      <a href="#/">← Citizen app</a>
+    </nav>
+  );
+}
+
+export default function App() {
+  const route = useRoute();
+  const [lang, setLangState] = useState(() => {
+    try { return localStorage.getItem("lang") || "si"; } catch { return "si"; }
+  });
+  const setLang = (l) => { setLangState(l); try { localStorage.setItem("lang", l); } catch { /* ignore */ } };
+  const [toasts, setToasts] = useState([]);
+  const [unread, setUnread] = useState(0);
+  const [aiMode, setAiMode] = useState("");
+  const staff = route[0] === "officer" || route[0] === "admin";
+
+  useEffect(() => { api.health().then((h) => setAiMode(h.ai_mode)).catch(() => setAiMode("offline")); }, []);
+  useEffect(() => { if (route[0] === "activity") setUnread(0); }, [route]);
+
+  // The "phone buzzes" moment: poll for new notifications every 6 seconds.
+  useEffect(() => {
+    if (staff) return undefined;
+    const tick = async () => {
+      if (!getToken()) return;
+      try {
+        const fresh = await api.notifications(true);
+        if (fresh.length) {
+          setToasts((old) => [...fresh, ...old].slice(0, 3));
+          setUnread((u) => u + fresh.length);
+          try { if (navigator.vibrate) navigator.vibrate([150, 80, 150]); } catch { /* not allowed yet */ }
+          fresh.forEach((n) => setTimeout(() => setToasts((o) => o.filter((x) => x.id !== n.id)), 7000));
+        }
+      } catch { /* offline: try again next tick */ }
+    };
+    tick();
+    const id = setInterval(tick, 6000);
+    return () => clearInterval(id);
+  }, [staff]);
+
+  let page;
+  switch (route[0]) {
+    case "report": page = <Report />; break;
+    case "ticket": page = <Ticket code={route[1]} />; break;
+    case "nearby": page = <Nearby />; break;
+    case "activity": case "mine": case "notifications": page = <Activity initial={route[0] === "mine" ? "mine" : "notif"} />; break;
+    case "integrity": page = <Integrity />; break;
+    case "officer": page = <Officer />; break;
+    case "admin": case "city": page = <Admin publicView={route[0] === "city"} />; break;
+    default: page = <Home />;
+  }
+
+  const fullBleed = route[0] === "nearby";
+
+  return (
+    <LangContext.Provider value={{ lang, setLang }}>
+      <div className={`app ${staff ? "staff" : "citizen"} ${route[0] === "integrity" ? "theme-violet" : ""}`} lang={lang}>
+        <div className="bg-glow" aria-hidden="true" />
+        <header className="topbar">
+          <a href={staff ? "#/officer" : "#/"} className="brand"><Logo /> <span>{APP_NAME}</span>{staff && <em>Staff</em>}</a>
+          <div className="row gap">
+            {aiMode && (
+              <span className={`ai-mode ${aiMode}`} title={aiMode === "gemini" ? "Real Gemini AI" : "Mock AI (no key)"}>
+                <i />{aiMode === "gemini" ? "Gemini" : aiMode}
+              </span>
+            )}
+            {staff ? <StaffNav route={route} /> : (
+              <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language">
+                {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+              </select>
+            )}
+          </div>
+        </header>
+        <main className={fullBleed ? "bleed" : ""}>{page}</main>
+        {!staff && <TabBar route={route} unread={unread} />}
+        <Toasts items={toasts} onClose={(id) => setToasts((o) => o.filter((x) => x.id !== id))} />
+      </div>
+    </LangContext.Provider>
+  );
+}
