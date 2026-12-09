@@ -108,7 +108,7 @@ Offices and their areas are in `app/seed.py`; new ones are added automatically o
 | **Gemini API** (`google-genai`) | Understanding reports (image + audio + text), blurring regions, duplicate check, fix verification, letters, Integrity interview |
 | **Google ADK** | Escalation agent with two tools (find overdue tickets, escalate one) |
 | **Google Antigravity** | Development environment |
-| **Lovable** | Visual design direction ("Monsoon Paper": paper palette, serif type, stamp cards, line icons) |
+| **Lovable** | Early design exploration (line icons, bento layout) |
 | **Claude** (Anthropic) | Coding assistant for code and documentation |
 
 ## Tech stack

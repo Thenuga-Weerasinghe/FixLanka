@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import reportPhoto from "../assets/reporting.webp";
+import maintenancePhoto from "../assets/maintenance.webp";
 import { api, media } from "../api.js";
 import { useT } from "../i18n.js";
 import MapView from "../components/MapView.jsx";
@@ -25,11 +27,12 @@ export default function Home() {
     return () => clearInterval(id);
   }, []);
 
+  useEffect(() => { if (!window.IntersectionObserver) return; const observer = new IntersectionObserver(entries => { entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add("v4-visible"); observer.unobserve(entry.target); } }); }, { threshold: .12 }); document.querySelectorAll(".home.bento > .panel, .home.bento > .portal-photo-grid, .home.bento > .integrity-card, .home.bento > .cta").forEach(el => observer.observe(el)); return () => observer.disconnect(); }, []);
   const tot = stats?.totals;
   return (
     <div className="home bento stack">
       <section className="hero">
-        <p className="eyebrow">{t("hello")} 👋</p>
+        <p className="eyebrow">{t("hello")}</p>
         <h1 className="display">{t("tagline")}</h1>
       </section>
 
@@ -60,6 +63,9 @@ export default function Home() {
         </div>
       </section>
 
+      <section className="portal-photo-grid" aria-label={t("howItWorks")}>
+        {[["#/report", reportPhoto, "reportProblem", "reportProblemSub"], ["#/nearby", maintenancePhoto, "seeMap", "cityPulse"]].map(([url, photo, title, sub]) => <a key={url} href={url} className="portal-photo-card"><img src={photo} alt="" loading="lazy"/><span className="portal-photo-copy"><strong>{t(title)}</strong><small>{t(sub)}</small><span className="portal-photo-arrow"><Icon name="arrow" size={20}/></span></span></a>)}
+      </section>
       {stats?.recent_fixed?.length > 0 && (
         <section className="bento-fixed">
           <div className="section-head"><h2>{t("recentlyFixed")}</h2></div>
