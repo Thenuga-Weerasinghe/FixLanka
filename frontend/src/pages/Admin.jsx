@@ -144,7 +144,7 @@ export default function Admin({ publicView = false }) {
           )}
 
           <section className="panel">
-            <h2><Icon name="shield" size={18} /> Integrity cases <span className="muted xs">(investigators only, never public)</span></h2>
+            <div className="row between wrap gap"><h2><Icon name="shield" size={18} /> Integrity cases <span className="muted xs">(investigators only, never public)</span></h2><a className="btn violet sm" href="#/investigator">Open investigator view →</a></div>
             <p className="muted">"Same badge" counts separate complaints naming the same badge number: a pattern to look into, not proof.</p>
             {!cases ? <Spinner /> : cases.length === 0 ? <p className="muted">No complaints yet.</p> : (
               <div className="table-wrap">

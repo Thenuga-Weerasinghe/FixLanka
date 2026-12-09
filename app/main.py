@@ -6,7 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
-from .db import Base, SessionLocal, engine
+from .db import Base, SessionLocal, add_missing_columns, engine
 from .routers import citizen, integrity, officer, public
 from .seed import seed_offices
 
@@ -14,6 +14,7 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 settings = get_settings()
 
 Base.metadata.create_all(engine)
+add_missing_columns()
 with SessionLocal() as _db:
     seed_offices(_db)
 

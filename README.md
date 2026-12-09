@@ -31,13 +31,45 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 | 🔔 | Notifications | Reporters, followers and nearby people are told when it's really fixed |
 | ⏰ | Escalation | Overdue tickets get a formal letter (English + Sinhala), optionally via a **Google ADK** agent |
 | 📊 | Transparency | Public dashboard: fix times, fake fixes caught, which office fixes fastest |
-| 🛡️ | Integrity mode | Anonymous bribery / misconduct complaints → AI interview → letter for CIABOC (1954) or NPC (1960) |
+| 🛡️ | Safe reports | Anonymous bribery / misconduct complaints → AI interview → letter for CIABOC (1954) or the Police Commission (1960) |
+| 💊 | Drug dealing reports | Anonymous tip-offs routed to the Police narcotics line (1997); location blurred to ~100 m; safety advice built in |
+| 🤝 | Help, not police | "Someone needs help to quit" goes to the NDDCB treatment helpline 1927, and no case is created |
+| 🔥 | AI hotspot detection | Separate drug reports within 300 m become a pattern (2) or hotspot (3+), flagged when near a school |
+| 👮 | Badge patterns | The same badge number in separate complaints is flagged for investigators (a lead, never proof) |
+| 🚪 | Quick exit | One tap (or Esc twice) leaves Safe-report mode for a harmless page and removes it from Back history |
 
 <p>
   <img src="docs/screenshots/map.png" width="230" alt="City map" />
   <img src="docs/screenshots/integrity.png" width="230" alt="Integrity mode" />
   <img src="docs/screenshots/transparency.png" width="230" alt="Transparency dashboard" />
 </p>
+
+<p>
+  <img src="docs/screenshots/safe-report.png" width="230" alt="Safe report topics" />
+  <img src="docs/screenshots/quit-help.png" width="230" alt="Help to quit" />
+</p>
+<img src="docs/screenshots/investigator.png" width="700" alt="Investigator: drug hotspots and badge patterns" />
+
+## Who sees what
+
+| Role | Open | What they do |
+| --- | --- | --- |
+| Citizen | `/#/` | Report problems, follow tickets, Safe reports (bribery, drugs) |
+| **Staff portal** | `/#/staff` | One page linking every staff screen (also linked at the bottom of Home) |
+| Officer | `/#/officer` | Work queue, upload the after photo, AI verdict |
+| Admin | `/#/admin` | KPIs, leaderboard, escalations, demo data |
+| Investigator | `/#/investigator` | Anonymous cases, drug hotspot map, repeat badge numbers |
+| Public | `/#/city` | Transparency dashboard |
+
+The demo has no login; in a real deployment each role signs in and sees only its own office.
+
+## How to submit a Safe report (bribery or drugs)
+
+1. Tap **Integrity** in the bottom bar, then pick a topic.
+2. Choose **Fully anonymous** (or Confidential, to leave a contact only investigators can see).
+3. Type or speak what happened. For drugs you can add a rough location; it's blurred to about 100 m.
+4. Answer the AI's 1–3 questions, then **Prepare my complaint / report**.
+5. Write down the **case code + PIN**, then email, print or call the hotline shown. Track it later with the code + PIN.
 
 ## AI tools used
 
@@ -92,7 +124,7 @@ uvicorn app.main:app --reload
 | Escalation letter (English + Sinhala) | `write_escalation_letter` | Gemini |
 | Daily escalation run | `app/ai/agents.py` | **Google ADK** agent with 2 tools |
 | Outline the problem + estimate its size | `analyze_report` (`problem_box`, `size_estimate`) | Gemini |
-| Integrity interview + complaint letter | `extract_integrity`, `write_complaint` | Gemini |
+| Safe-report interview (bribery, police, drugs, help-seeking) + letter | `extract_integrity`, `write_complaint` | Gemini |
 
 If Gemini is busy (503) or rate-limited (429), every call retries (1 s, 2 s, 4 s) and then tries the
 backup models in `GEMINI_FALLBACK_MODELS`.
@@ -135,12 +167,13 @@ mock rules instead of crashing.
 | Public | `GET /api/tickets?status=&limit=` | Every ticket, for the city map |
 | Demo | `POST /api/admin/demo/seed` | Add 12 sample problems (marked "sample data") |
 | Demo | `POST /api/admin/demo/reset?confirm=DELETE` | Wipe all tickets, reports and complaints |
-| Citizen | `POST /api/integrity/start` (multipart) | Anonymous complaint: `text`, `audio`, `anonymity`, `contact` → case code + PIN + first question |
+| Citizen | `POST /api/integrity/start` (multipart) | Anonymous report: `text`, `audio`, `anonymity`, `contact`, optional `lat`/`lng` (rounded to ~110 m) → case code + PIN + first question, or `status: help` (NDDCB 1927) |
 | Citizen | `POST /api/integrity/{code}/answer` (multipart) | `pin`, `text`, `audio` → next question or `ready` |
 | Citizen | `POST /api/integrity/{code}/view` | `{"pin"}` → track the case |
 | Citizen | `POST /api/integrity/{code}/finalize` | `{"pin"}` → formal complaint (English + Sinhala) |
 | Citizen | `POST /api/integrity/{code}/mark-sent` | `{"pin"}` → status sent |
 | Admin | `GET /api/admin/integrity` | Investigator view with the same-badge pattern count |
+| Admin | `GET /api/admin/integrity/patterns` | Drug hotspots (reports within 300 m) and badge numbers in several complaints |
 
 ### Calling the API from JavaScript
 

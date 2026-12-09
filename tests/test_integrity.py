@@ -1,9 +1,16 @@
 """Integrity mode in mock mode."""
+import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.services import integrity
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _no_rate_limit():
+    integrity._recent.clear()  # each test starts with a fresh per-device limit
 
 
 def test_integrity_interview_flow():
@@ -42,3 +49,28 @@ def test_integrity_redirects_non_cases_and_ongoing_is_urgent():
     r = client.post("/api/integrity/start", data={"text": "Police officer said pay Rs 5000 and come back "
                                                          "tomorrow or he will file a case"}).json()
     assert r["urgent"] is True and "1954" in r["urgent_message"]
+
+
+def test_drug_reports_location_is_blurred_and_form_hotspots():
+    codes = []
+    for i, (lat, lng) in enumerate([(6.93123, 79.86541), (6.93180, 79.86560), (6.93090, 79.86480)]):
+        r = client.post("/api/integrity/start", data={
+            "text": f"People sell heroin near the school lane every evening ({i})", "lat": str(lat), "lng": str(lng)}).json()
+        assert r["body"] == "pnb" and r["hotline"] == "1997"
+        assert r["facts"]["near_school"] is True and r["safety_note"]
+        codes.append(r["case_code"])
+    pats = client.get("/api/admin/integrity/patterns").json()
+    spot = next(h for h in pats["hotspots"] if set(codes) <= set(h["case_codes"]))
+    assert spot["reports"] >= 3 and spot["level"] == "hotspot" and spot["near_school"]
+    # stored point is rounded to ~110 m, never the exact one sent
+    from app.db import SessionLocal
+    from app.models import IntegrityCase
+    with SessionLocal() as db:
+        c = db.query(IntegrityCase).filter(IntegrityCase.code == codes[0]).one()
+        assert (c.lat, c.lng) == (6.931, 79.865)
+
+
+def test_someone_wanting_to_quit_gets_help_not_a_case():
+    r = client.post("/api/integrity/start", data={"text": "My son is addicted to ice, how can I help him stop using"}).json()
+    assert r["status"] == "help" and r["help"]["hotline"] == "1927"
+    assert "case_code" not in r

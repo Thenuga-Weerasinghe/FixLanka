@@ -24,13 +24,17 @@ def _clean(v: str | None) -> str | None:
 @router.post("/integrity/start")
 async def start(request: Request, text: str = Form(""), audio: UploadFile | str | None = File(default=None),
                 anonymity: str = Form("anonymous"), contact: str | None = Form(None),
+                lat: str | None = Form(None), lng: str | None = Form(None),
                 db: Session = Depends(get_db)):
-    """Start an anonymous complaint. Text and/or a voice note, no photo needed.
+    """Start an anonymous report: bribery / police misconduct, or drug dealing in your area.
+    Text and/or a voice note, no photo needed. Optional lat/lng (drug reports) is rounded to ~110 m.
     Returns a case_code and a 6-digit pin (shown ONCE), plus the AI's first follow-up question.
-    status: interviewing (answer next_question) | ready (call finalize) | redirect (not an integrity case)."""
+    status: interviewing (answer next_question) | ready (call finalize) | redirect (not a case)
+    | help (someone wants to quit drugs: NDDCB 1927, no case is created)."""
     integrity.check_rate_limit(request.client.host if request.client else "unknown")
     return await integrity.start(db, text=_clean(text) or "", audio=await _audio(audio),
-                                 anonymity=anonymity, contact=_clean(contact))
+                                 anonymity=anonymity, contact=_clean(contact),
+                                 lat=_num(lat, -90, 90), lng=_num(lng, -180, 180))
 
 
 @router.post("/integrity/{code}/answer")
@@ -39,6 +43,14 @@ async def answer(code: str, pin: str = Form(...), text: str = Form(""),
     """Answer the AI's question. Returns the updated case and the next question (or status ready)."""
     c = integrity.get_case(db, code, pin)
     return await integrity.answer(db, c, text=_clean(text) or "", audio=await _audio(audio))
+
+
+def _num(v: str | None, lo: float, hi: float) -> float | None:
+    try:
+        x = float(v)  # type: ignore[arg-type]
+    except (TypeError, ValueError):
+        return None
+    return x if lo <= x <= hi else None
 
 
 class PinBody(BaseModel):
@@ -70,3 +82,10 @@ def investigator_list(db: Session = Depends(get_db)):
     cases = db.query(IntegrityCase).filter(IntegrityCase.status.in_(("prepared", "sent", "ready"))) \
         .order_by(IntegrityCase.id.desc()).all()
     return [integrity.case_json(db, c, for_investigator=True) for c in cases]
+
+
+@router.get("/admin/integrity/patterns", tags=["admin"])
+def patterns(db: Session = Depends(get_db)):
+    """Investigator view: drug-report hotspots (separate reports within 300 m of each other) and badge
+    numbers named in more than one complaint. Patterns are leads to look into, never proof."""
+    return integrity.hotspots(db)

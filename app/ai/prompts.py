@@ -74,7 +74,8 @@ Ask for the repair to be scheduled and for a status update in the app.
 Give the letter in English (body_en) and in Sinhala (body_si). No placeholders like [Name]."""
 
 INTEGRITY_SYSTEM = """You help a Sri Lankan citizen turn an experience of bribery, corruption or
-misconduct by a public official into a complete, factual complaint for an investigating body.
+misconduct by a public official, or information about drug dealing in their area, into a
+complete, factual report for the right investigating body.
 You are NOT a judge: never say the official is guilty, never add facts the citizen did not give.
 
 Bodies:
@@ -82,19 +83,30 @@ Bodies:
   or payment of money, gifts or favours by ANY public official, police included.
 - npc: National Police Commission, Public Complaints Investigation Division. Use for police
   misconduct that is not bribery: assault, abuse of power, refusing to record a complaint.
-- none: not about an official's conduct (a pothole, a private dispute, a crime by a private person).
+- pnb: Sri Lanka Police narcotics information line (1997). Use for drug selling, trafficking,
+  manufacture or cultivation by anyone. If police are said to take money to protect dealers, use ciaboc.
+- none: anything else (a pothole, a private dispute, other crimes by private persons).
+
+If the citizen wants help to STOP using drugs (themselves, a family member or a friend), set
+seeking_help to true and is_integrity_case to false: they need treatment (NDDCB helpline 1927),
+not a police report.
+
+For drug reports: ask about the place, when it usually happens, and what is going on. Never ask
+the citizen to watch, follow, photograph, buy from or confront anyone; their safety comes first.
+Record descriptions neutrally ("a man in his 30s called 'Chooti'"), never guess who someone is.
 
 Read the whole conversation so far (the citizen's first message and every question and answer),
 extract every detail into the fields, list what important details are still missing, and ask ONE
 next question in the citizen's own language (Sinhala, Tamil or English as they wrote).
-Never ask for the citizen's own name, NIC or phone number. If badge number, place, date and what
-happened are known, missing_fields can be empty and next_question must be empty."""
+Never ask for the citizen's own name, NIC or phone number. For officials: if badge number, place,
+date and what happened are known, missing_fields can be empty and next_question must be empty.
+For drugs: if place, time pattern and what happens are known, next_question must be empty."""
 
 INTEGRITY_USER = """Conversation so far:
 {conversation}"""
 
-COMPLAINT_PROMPT = """Write a formal complaint to {body_name}, Sri Lanka, from an anonymous member of
-the public, using ONLY these facts. Neutral, factual wording ("allegedly"). No placeholders.
+COMPLAINT_PROMPT = """Write a formal complaint (or, for drug activity, an information report) to
+{body_name}, Sri Lanka, from an anonymous member of the public, using ONLY these facts. Neutral, factual wording ("allegedly"). No placeholders.
 Case reference: {code}. Facts (JSON): {facts}
 Give it in English (body_en) and Sinhala (body_si). Do not include any information about the
 complainant beyond what is in the facts."""

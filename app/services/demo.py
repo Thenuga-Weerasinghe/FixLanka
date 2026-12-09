@@ -128,7 +128,64 @@ def seed_sample_city(db: Session) -> int:
             db.add(TicketEvent(ticket=t, type=typ, actor=ACTOR, note=note, created_at=at))
         added += 1
     db.commit()
+    seed_sample_integrity(db, center)
     return added
+
+
+# (kind/body, offset lat, offset lng, days ago, status, first message, facts)
+_DRUG_SPOT = (0.0041, 0.0032)
+SAMPLE_INTEGRITY = [
+    ("pnb", _DRUG_SPOT[0], _DRUG_SPOT[1], 9, "sent",
+     "[sample data] Two men sell packets near the lane behind the school every evening around 7 pm.",
+     {"kind": "drug_activity", "drug_activity": "selling", "drug_types": "heroin", "time_pattern": "evenings around 7 pm",
+      "near_school": True, "place": "Lane behind the school", "people_description": "two men in their 20s on a scooter",
+      "what_happened_en": "Two men are allegedly seen handing small packets to young people near the lane behind the school most evenings."}),
+    ("pnb", _DRUG_SPOT[0] + 0.0009, _DRUG_SPOT[1] - 0.0006, 4, "prepared",
+     "[sample data] Students buying something from a man at the bus halt near the school after classes.",
+     {"kind": "drug_activity", "drug_activity": "selling", "drug_types": "ice", "time_pattern": "weekdays after 2 pm",
+      "near_school": True, "place": "Bus halt near the school", "people_description": "a man called 'Chooti'",
+      "what_happened_en": "A man is allegedly selling to students at the bus halt after classes."}),
+    ("pnb", _DRUG_SPOT[0] - 0.0007, _DRUG_SPOT[1] + 0.0010, 1, "ready",
+     "[sample data] Same scooter comes to the playground at night and people queue near it.",
+     {"kind": "drug_activity", "drug_activity": "selling", "drug_types": "heroin, ice", "time_pattern": "nights, mostly weekends",
+      "near_school": True, "place": "Playground next to the school", "people_description": "scooter, rider in a black helmet",
+      "what_happened_en": "A scooter allegedly stops at the playground at night and several people approach it."}),
+    ("pnb", -0.0065, -0.0048, 6, "sent",
+     "[sample data] Cannabis being grown in the abandoned land near the paddy field.",
+     {"kind": "drug_activity", "drug_activity": "cultivation", "drug_types": "cannabis", "time_pattern": "",
+      "near_school": False, "place": "Abandoned land near the paddy field",
+      "what_happened_en": "Cannabis plants are allegedly being grown on abandoned land near the paddy field."}),
+    ("ciaboc", 0.0012, -0.0021, 12, "sent",
+     "[sample data] Traffic officer badge PC 12345 asked Rs 2000 to not write a ticket at the clock tower junction.",
+     {"kind": "bribery", "official_type": "police", "badge_number": "PC12345", "station_or_office": "Town traffic police",
+      "place": "Clock tower junction", "amount_lkr": "2000", "bribe_paid": "no",
+      "what_happened_en": "A traffic officer allegedly asked for Rs 2,000 not to issue a ticket."}),
+    ("ciaboc", 0.0015, -0.0019, 3, "prepared",
+     "[sample data] Officer PC 12345 took Rs 1000 from my three-wheeler driver at the junction.",
+     {"kind": "bribery", "official_type": "police", "badge_number": "PC12345", "station_or_office": "Town traffic police",
+      "place": "Clock tower junction", "amount_lkr": "1000", "bribe_paid": "yes",
+      "what_happened_en": "The same officer allegedly accepted Rs 1,000 from a three-wheeler driver."}),
+    ("npc", -0.0020, 0.0040, 2, "ready",
+     "[sample data] The police station refused to record my complaint about a stolen bicycle.",
+     {"kind": "refusal_to_act", "official_type": "police", "station_or_office": "Town police station",
+      "place": "Town police station", "what_happened_en": "Officers allegedly refused to record a theft complaint."}),
+]
+
+
+def seed_sample_integrity(db: Session, center: Office) -> int:
+    from .integrity import _approx, _badge_key, _hash
+    now = datetime.now(timezone.utc)
+    for body, dlat, dlng, age, status, msg, facts in SAMPLE_INTEGRITY:
+        salt = secrets.token_hex(8)
+        code = "IC-" + secrets.token_hex(4).upper()
+        created = now - timedelta(days=age)
+        db.add(IntegrityCase(code=code, pin_salt=salt, pin_hash=_hash(salt, secrets.token_hex(6)), status=status,
+                             body=body, badge_key=_badge_key(facts.get("badge_number", "")),
+                             conversation=[{"role": "citizen", "text": msg}], facts=facts | {"sample": True},
+                             lat=_approx(center.center_lat + dlat), lng=_approx(center.center_lng + dlng),
+                             created_at=created, updated_at=created))
+    db.commit()
+    return len(SAMPLE_INTEGRITY)
 
 
 def reset_all(db: Session) -> None:

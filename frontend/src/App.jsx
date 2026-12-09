@@ -8,6 +8,8 @@ import Ticket from "./pages/Ticket.jsx";
 import Nearby from "./pages/Nearby.jsx";
 import Activity from "./pages/Activity.jsx";
 import Integrity from "./pages/Integrity.jsx";
+import Investigator from "./pages/Investigator.jsx";
+import Staff from "./pages/Staff.jsx";
 import Officer from "./pages/Officer.jsx";
 import Admin from "./pages/Admin.jsx";
 import { go } from "./router.js";
@@ -63,8 +65,10 @@ function StaffNav({ route }) {
   );
   return (
     <nav className="staffnav">
+      {item("staff", "lock", "Portal")}
       {item("officer", "list", "Officer")}
-      {item("admin", "chart", "Transparency & admin")}
+      {item("admin", "chart", "Admin")}
+      {item("investigator", "shield", "Investigator")}
       <a href="#/">← Citizen app</a>
     </nav>
   );
@@ -79,7 +83,7 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [unread, setUnread] = useState(0);
   const [aiMode, setAiMode] = useState("");
-  const staff = route[0] === "officer" || route[0] === "admin";
+  const staff = ["officer", "admin", "investigator", "staff"].includes(route[0]);
 
   useEffect(() => { api.health().then((h) => setAiMode(h.ai_mode)).catch(() => setAiMode("offline")); }, []);
   useEffect(() => { if (route[0] === "activity") setUnread(0); }, [route]);
@@ -112,6 +116,8 @@ export default function App() {
     case "activity": case "mine": case "notifications": page = <Activity initial={route[0] === "mine" ? "mine" : "notif"} />; break;
     case "integrity": page = <Integrity />; break;
     case "officer": page = <Officer />; break;
+    case "investigator": page = <Investigator />; break;
+    case "staff": page = <Staff />; break;
     case "admin": case "city": page = <Admin publicView={route[0] === "city"} />; break;
     default: page = <Home />;
   }
@@ -120,7 +126,7 @@ export default function App() {
 
   return (
     <LangContext.Provider value={{ lang, setLang }}>
-      <div className={`app ${staff ? "staff" : "citizen"} ${route[0] === "integrity" ? "theme-violet" : ""}`} lang={lang}>
+      <div className={`app ${staff ? "staff" : "citizen"} ${["integrity", "investigator"].includes(route[0]) ? "theme-violet" : ""}`} lang={lang}>
         <div className="bg-glow" aria-hidden="true" />
         <header className="topbar">
           <a href={staff ? "#/officer" : "#/"} className="brand"><Logo /> <span>{APP_NAME}</span>{staff && <em>Staff</em>}</a>

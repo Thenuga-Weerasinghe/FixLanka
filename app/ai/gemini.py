@@ -221,7 +221,9 @@ async def write_complaint(body_name: str, code: str, facts: dict) -> ComplaintLe
     lines = [f"{k.replace('_', ' ').capitalize()}: {v}" for k, v in facts.items() if v]
     body = (f"To {body_name},\n\nI wish to report the following incident (reference {code}).\n\n"
             + "\n".join(lines) + "\n\nI request that this be investigated.\n\nA member of the public")
-    return ComplaintLetter(subject=f"Complaint {code}: alleged {facts.get('kind', 'misconduct')}", body_en=body,
+    subject = (f"Information {code}: suspected drug activity" if facts.get("kind") == "drug_activity"
+               else f"Complaint {code}: alleged {facts.get('kind', 'misconduct')}")
+    return ComplaintLetter(subject=subject, body_en=body,
                            body_si="(Sinhala version is generated when GEMINI_API_KEY is set.)")
 
 
@@ -294,30 +296,61 @@ def _mock_verify(before: Media | None, after: Media) -> FixVerdict:
                       reason_si="ගැටලුව තවදුරටත් නොපෙනේ (mock).")
 
 
+_DRUG_WORDS = ["drug", "ganja", "cannabis", "heroin", "ice ", "crystal meth", "cocaine", "kudu", "dealer",
+               "කුඩු", "මත්ද්‍රව්‍ය", "මත්ද්රව්ය", "ගංජා", "අයිස්", "போதை", "கஞ்சா", "ஹெரோயின்"]
+_HELP_WORDS = ["addicted", "addiction", "quit", "stop using", "help him stop", "help her stop", "rehab",
+               "treatment", "counsel", "ඇබ්බැහි", "அடிமை"]
+
+
 def _mock_integrity(conversation: str, audio: Media | None) -> IntegrityExtraction:
     import re
-    t = conversation.lower()
+    t = conversation.lower() + " "
     official = any(w in t for w in ["police", "officer", "constable", "sergeant", "official", "clerk",
                                     "පොලිස්", "නිලධාරි", "காவல்", "அதிகாரி"])
     money = any(w in t for w in ["bribe", "money", "rs", "rupees", "paid", "pay", "අල්ලස්", "සල්ලි", "லஞ்சம்"])
+    drugs = any(w in t for w in _DRUG_WORDS) or bool(re.search(r"\bice\b", t))
+    help_wanted = drugs and any(w in t for w in _HELP_WORDS)
     badge = re.search(r"(?:badge|service)\s*(?:no\.?|number|#)?\s*[:\-]?\s*([a-z]{0,2}\s?\d{3,6})", t)
     amount = re.search(r"(?:rs\.?|lkr|rupees)\s*([\d,]+)", t)
-    is_case = official and (money or any(w in t for w in ["hit", "assault", "refused", "threat"]))
-    missing = [f for f, ok in [("badge_number", bool(badge)), ("place", "junction" in t or "road" in t),
-                               ("date", any(w in t for w in ["today", "yesterday", "ago", "202"]))] if not ok]
-    questions = {"badge_number": "Did you see the officer's badge number or name?",
-                 "place": "Where did this happen? (road, junction or town)",
-                 "date": "When did this happen? (date and approximate time)"}
+    misconduct = official and (money or any(w in t for w in ["hit", "assault", "refused", "threat"]))
+    drug_case = drugs and not help_wanted and not misconduct
+    is_case = (misconduct or drug_case) and not help_wanted
+    place_known = any(w in t for w in ["junction", "road", "lane", "near", "behind", "school", "bus", "mawatha", "town"])
+    if drug_case:
+        when_known = any(w in t for w in ["evening", "night", "morning", "pm", "am", "weekend", "every", "daily"])
+        missing = [f for f, ok in [("place", place_known), ("time_pattern", when_known)] if not ok]
+        questions = {"place": "Roughly where does this happen? (a road, a landmark or near a school)",
+                     "time_pattern": "When does it usually happen? (time of day, which days)"}
+    else:
+        missing = [f for f, ok in [("badge_number", bool(badge)), ("place", place_known),
+                                   ("date", any(w in t for w in ["today", "yesterday", "ago", "202"]))] if not ok]
+        questions = {"badge_number": "Did you see the officer's badge number or name?",
+                     "place": "Where did this happen? (road, junction or town)",
+                     "date": "When did this happen? (date and approximate time)"}
+    if help_wanted:
+        redirect = ("It sounds like someone needs help to stop using drugs. Call the NDDCB helpline 1927: "
+                    "free, confidential treatment and counselling.")
+    elif is_case:
+        redirect = ""
+    else:
+        redirect = ("This doesn't look like misconduct by an official or drug dealing. Report public problems "
+                    "with 'Report a problem', or call Police 119 for crimes.")
+    body = (IntegrityBody.ciaboc if misconduct and money else IntegrityBody.npc if misconduct
+            else IntegrityBody.pnb if drug_case else IntegrityBody.none)
+    drug_types = ", ".join(n for n, ws in [("heroin", ["heroin", "kudu", "කුඩු"]), ("ice", [" ice", "crystal", "අයිස්"]),
+                                         ("cannabis", ["ganja", "cannabis", "ගංජා", "கஞ்சா"])] if any(w in t for w in ws))
     return IntegrityExtraction(
-        is_integrity_case=is_case,
-        redirect="" if is_case else "This doesn't look like misconduct by an official. Report public problems "
-                                    "with 'Report a problem', or call Police 119 for crimes.",
-        body=IntegrityBody.ciaboc if is_case and money else IntegrityBody.npc if is_case else IntegrityBody.none,
-        kind="bribery" if money else "other", official_type="police" if "police" in t else "unknown",
-        badge_number=badge.group(1).upper().replace(" ", "") if badge else "", rank_or_role="", official_name="",
-        station_or_office="", date="", time="", place="", amount_lkr=amount.group(1).replace(",", "") if amount else "",
-        what_happened_en=conversation.strip().split("\n")[0][:300], vehicle_numbers="", witnesses="",
-        still_ongoing=any(w in t for w in ["come back", "tomorrow", "later", "heta"]),
-        bribe_paid="yes" if "paid" in t else "unknown", missing_fields=missing if is_case else [],
+        is_integrity_case=is_case, seeking_help=help_wanted, redirect=redirect, body=body,
+        kind="drug_activity" if drug_case else "bribery" if money else "other",
+        official_type="police" if "police" in t and not drug_case else "unknown" if not drug_case else "",
+        badge_number=badge.group(1).upper().replace(" ", "") if badge and not drug_case else "", rank_or_role="",
+        official_name="", station_or_office="", date="", time="", place="",
+        amount_lkr=amount.group(1).replace(",", "") if amount and not drug_case else "",
+        what_happened_en=conversation.strip().split("\n")[0].removeprefix("Citizen: ")[:300], vehicle_numbers="",
+        witnesses="", drug_activity="selling" if drug_case else "", drug_types=drug_types,
+        time_pattern="", near_school=drug_case and any(w in t for w in ["school", "tuition", "students", "පාසල", "பாடசாலை"]),
+        people_description="",
+        still_ongoing=not drug_case and any(w in t for w in ["come back", "tomorrow", "later", "heta"]),
+        bribe_paid="" if drug_case else "yes" if "paid" in t else "unknown", missing_fields=missing if is_case else [],
         next_question=questions[missing[0]] if is_case and missing else "",
         detected_language="en", transcript="[mock transcript]" if audio else "")

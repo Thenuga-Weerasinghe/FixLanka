@@ -62,11 +62,12 @@ export const api = {
   notifications: (unreadOnly = false) =>
     request(`/api/notifications?token=${encodeURIComponent(getToken())}&unread_only=${unreadOnly}`),
   // integrity
-  integrityStart: ({ text, audio, anonymity, contact }) => {
+  integrityStart: ({ text, audio, anonymity, contact, location }) => {
     const f = new FormData();
     f.append("text", text || "");
     f.append("anonymity", anonymity);
     if (contact) f.append("contact", contact);
+    if (location) { f.append("lat", location.lat); f.append("lng", location.lng); }
     if (audio) f.append("audio", audio, "voice.wav");
     return request("/api/integrity/start", { method: "POST", form: f });
   },
@@ -99,6 +100,7 @@ export const api = {
   scoreboard: () => request("/api/admin/scoreboard"),
   makeOverdue: (id) => request(`/api/admin/demo/age/${id}`, { method: "POST" }),
   integrityCases: () => request("/api/admin/integrity"),
+  integrityPatterns: () => request("/api/admin/integrity/patterns"),
   seedDemo: () => request("/api/admin/demo/seed", { method: "POST" }),
   resetDemo: () => request("/api/admin/demo/reset?confirm=DELETE", { method: "POST" }),
 };

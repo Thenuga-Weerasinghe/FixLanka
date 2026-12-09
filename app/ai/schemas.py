@@ -82,14 +82,16 @@ class EscalationLetter(BaseModel):
 class IntegrityBody(str, Enum):
     ciaboc = "ciaboc"   # bribery or corruption by any public official
     npc = "npc"         # other police misconduct (abuse, assault, refusing to act)
+    pnb = "pnb"         # information about drug dealing / trafficking (Police narcotics line 1997)
     none = "none"       # not an integrity complaint
 
 
 class IntegrityExtraction(BaseModel):
-    is_integrity_case: bool = Field(description="True for bribery, corruption or misconduct by a public official or police officer.")
+    is_integrity_case: bool = Field(description="True for bribery, corruption or misconduct by a public official or police officer, OR information about illegal drug selling, trafficking, manufacture or cultivation.")
+    seeking_help: bool = Field(description="True if the citizen wants help for themselves or a family member/friend to stop using drugs (treatment, counselling), rather than reporting a dealer.")
     redirect: str = Field(description="If not an integrity case, one sentence in English saying where to go instead, else empty string.")
-    body: IntegrityBody = Field(description="ciaboc for bribery/corruption (asking for or taking money or favours); npc for other police misconduct; none otherwise.")
-    kind: str = Field(description="One of: bribery, extortion, abuse_of_power, assault, refusal_to_act, other.")
+    body: IntegrityBody = Field(description="ciaboc for bribery/corruption (asking for or taking money or favours) by any official, including police protecting drug dealers for money; npc for other police misconduct; pnb for drug dealing information; none otherwise.")
+    kind: str = Field(description="One of: bribery, extortion, abuse_of_power, assault, refusal_to_act, drug_activity, other.")
     official_type: str = Field(description="police, or the kind of official (e.g. 'RMV clerk'), or 'unknown'.")
     badge_number: str = Field(description="Badge / service number exactly as given, or empty string.")
     rank_or_role: str
@@ -102,9 +104,14 @@ class IntegrityExtraction(BaseModel):
     what_happened_en: str = Field(description="Two or three factual sentences in English. Neutral wording: 'the officer allegedly asked for'. No opinions.")
     vehicle_numbers: str = Field(description="Police vehicle and/or the citizen's vehicle number if given, else empty string.")
     witnesses: str
+    drug_activity: str = Field(description="For drug reports: selling, trafficking, manufacturing, cultivation, public_use or other. Empty string otherwise.")
+    drug_types: str = Field(description="Drugs named (e.g. heroin, ice, cannabis), or empty string.")
+    time_pattern: str = Field(description="When it usually happens (e.g. 'evenings after 7 pm', 'weekends'), or empty string.")
+    near_school: bool = Field(description="True if the activity is near a school, tuition class, playground or targets children.")
+    people_description: str = Field(description="Neutral descriptions or nicknames of the people involved exactly as given; never guess identities. Empty string if none.")
     still_ongoing: bool = Field(description="True if the official asked the citizen to come back or pay later, i.e. the bribe has NOT been paid yet.")
     bribe_paid: str = Field(description="yes, no or unknown")
-    missing_fields: list[str] = Field(description="Most important missing details, from: badge_number, station_or_office, date, time, place, what_happened, amount_lkr.")
+    missing_fields: list[str] = Field(description="Most important missing details. Officials: badge_number, station_or_office, date, time, place, what_happened, amount_lkr. Drugs: place, time_pattern, what_happened, people_description.")
     next_question: str = Field(description="ONE short, kind question in the citizen's language asking for the most important missing detail. Empty string if nothing important is missing.")
     detected_language: str = Field(description="si, ta, en, singlish or tanglish")
     transcript: str = Field(description="Word-for-word transcript of any voice note, or empty string.")

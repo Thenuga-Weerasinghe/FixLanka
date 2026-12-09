@@ -1,14 +1,66 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useT } from "../i18n.js";
 import VoiceRecorder from "../components/VoiceRecorder.jsx";
+import LocationPicker from "../components/LocationPicker.jsx";
 import { ErrorBox, Icon, Spinner } from "../components/bits.jsx";
 
 const FACT_LABELS = {
   kind: "Type", official_type: "Official", badge_number: "Badge / service no.", rank_or_role: "Rank / role",
   official_name: "Name", station_or_office: "Station / office", date: "Date", time: "Time", place: "Place",
   amount_lkr: "Amount (Rs.)", what_happened_en: "What happened", vehicle_numbers: "Vehicle numbers", witnesses: "Witnesses",
+  drug_activity: "Activity", drug_types: "Drugs", time_pattern: "When it happens", near_school: "Near a school",
+  people_description: "People / vehicles",
 };
+const shown = (v) => (v === true ? "Yes" : String(v));
+
+const TOPICS = [
+  { id: "bribe", icon: "💰", title: "topicBribe", sub: "topicBribeSub" },
+  { id: "drugs", icon: "💊", title: "topicDrugs", sub: "topicDrugsSub" },
+  { id: "help", icon: "🤝", title: "topicHelp", sub: "topicHelpSub" },
+];
+
+// Leaves instantly for a harmless page and drops this page from history (Back won't return).
+// Also: press Esc twice.
+export function QuickExit() {
+  const t = useT();
+  const leave = () => {
+    try { sessionStorage.clear(); } catch { /* ignore */ }
+    window.location.replace("https://www.google.com/search?q=weather+today");
+  };
+  useEffect(() => {
+    let last = 0;
+    const onKey = (e) => {
+      if (e.key !== "Escape") return;
+      const now = Date.now();
+      if (now - last < 800) leave();
+      last = now;
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  return (
+    <button className="quick-exit no-print" onClick={leave} title="Leave this page instantly (or press Esc twice)">
+      <Icon name="x" size={16} stroke={2.6} /> {t("quickExit")}
+    </button>
+  );
+}
+
+function HelpPanel({ t, onBack }) {
+  return (
+    <div className="stack">
+      <section className="help-hero">
+        <span className="help-ic">🤝</span>
+        <h1>{t("helpTitle")}</h1>
+        <p>{t("helpBody")}</p>
+        <a className="btn ok big wide" href="tel:1927"><Icon name="phone" size={20} /> {t("helpCall")}</a>
+        <small className="muted">NDDCB · National Dangerous Drugs Control Board</small>
+      </section>
+      <div className="alert danger">🚨 {t("dangerNow")} <a className="btn danger sm" href="tel:119">📞 119</a></div>
+      <button className="btn ghost" onClick={onBack}>← {t("changeTopic")}</button>
+    </div>
+  );
+}
 
 // Integrity mode: anonymous complaint about bribery or misconduct. Nothing is stored on the phone:
 // the citizen keeps the case code + PIN. No photo or evidence needed.
@@ -26,6 +78,9 @@ export default function Integrity() {
   const [redirect, setRedirect] = useState("");
   const [track, setTrack] = useState({ code: "", pin: "" });
   const [letterLang, setLetterLang] = useState("en");
+  const [topic, setTopic] = useState(null);
+  const [withPlace, setWithPlace] = useState(false);
+  const [place, setPlace] = useState(null);
 
   async function run(fn) {
     setBusy(true); setError(null);
@@ -34,8 +89,10 @@ export default function Integrity() {
 
   async function start() {
     if (!text.trim() && !audio) { setError(new Error(t("intWhat"))); return; }
-    const r = await run(() => api.integrityStart({ text, audio, anonymity, contact }));
+    const location = topic === "drugs" && withPlace ? place : null;
+    const r = await run(() => api.integrityStart({ text, audio, anonymity, contact, location }));
     if (!r) return;
+    if (r.status === "help") { setTopic("help"); return; }
     if (r.status === "redirect") { setRedirect(r.message); return; }
     setKase(r); setPin(r.pin); setText(""); setAudio(null); setStep("case");
   }
@@ -54,36 +111,70 @@ export default function Integrity() {
   };
 
   if (step === "intro") {
+    if (topic === "help") return (<><QuickExit /><HelpPanel t={t} onBack={() => setTopic(null)} /></>);
+    const drugs = topic === "drugs";
     return (
       <div className="stack">
+        <QuickExit />
         <section className="secure-hero">
           <div className="shield-anim"><Icon name="shield" size={46} stroke={1.8} /><span className="lock"><Icon name="lock" size={16} stroke={2.4} /></span></div>
           <span className="eyebrow">🔒 {t("secure")}</span>
           <h1>{t("intTitle")}</h1>
           <p>{t("intIntro")}</p>
-          <div className="trust-row"><span>🚫 No name</span><span>🚫 No photo needed</span><span>🚫 No IP stored</span><span>✅ CIABOC · NPC</span></div>
+          <div className="trust-row"><span>🚫 No name</span><span>🚫 No photo needed</span><span>🚫 No IP stored</span><span>📍 Location blurred</span></div>
         </section>
-        <section className="panel">
-          <label className={`choice ${anonymity === "anonymous" ? "on" : ""}`}>
-            <input type="radio" checked={anonymity === "anonymous"} onChange={() => setAnonymity("anonymous")} />
-            <span><strong>{t("intAnonymous")}</strong><small>{t("intAnonymousSub")}</small></span>
-          </label>
-          <label className={`choice ${anonymity === "confidential" ? "on" : ""}`}>
-            <input type="radio" checked={anonymity === "confidential"} onChange={() => setAnonymity("confidential")} />
-            <span><strong>{t("intConfidential")}</strong><small>{t("intConfidentialSub")}</small></span>
-          </label>
-          {anonymity === "confidential" && (
-            <input placeholder={t("intContact")} value={contact} onChange={(e) => setContact(e.target.value)} />
-          )}
-        </section>
-        <section className="panel">
-          <textarea rows={5} placeholder={t("intWhat")} value={text} onChange={(e) => setText(e.target.value)} />
-          <VoiceRecorder value={audio} onChange={setAudio} />
-        </section>
-        {redirect && <div className="alert info">{redirect}</div>}
-        <ErrorBox error={error} />
-        {busy ? <Spinner /> : <button className="btn violet wide big" onClick={start}><Icon name="lock" size={18} /> {t("intStart")}</button>}
-        <p className="hint">⚖️ Making a false complaint is an offence. The investigating body, not this app, decides what happened.</p>
+
+        {!topic ? (
+          <section className="stack topics">
+            <h2>{t("intPick")}</h2>
+            {TOPICS.map((tp) => (
+              <button key={tp.id} className={`topic t-${tp.id}`} onClick={() => { setTopic(tp.id); setRedirect(""); }}>
+                <span className="topic-ic">{tp.icon}</span>
+                <span><strong>{t(tp.title)}</strong><small>{t(tp.sub)}</small></span>
+                <Icon name="arrow" size={18} />
+              </button>
+            ))}
+          </section>
+        ) : (
+          <>
+            <div className="topic-chosen">
+              <span>{TOPICS.find((x) => x.id === topic).icon} <strong>{t(TOPICS.find((x) => x.id === topic).title)}</strong></span>
+              <button className="link" onClick={() => setTopic(null)}>{t("changeTopic")}</button>
+            </div>
+            {drugs && <div className="alert info">🛡️ {t("drugSafety")}</div>}
+            <section className="panel">
+              <label className={`choice ${anonymity === "anonymous" ? "on" : ""}`}>
+                <input type="radio" checked={anonymity === "anonymous"} onChange={() => setAnonymity("anonymous")} />
+                <span><strong>{t("intAnonymous")}</strong><small>{t("intAnonymousSub")}</small></span>
+              </label>
+              <label className={`choice ${anonymity === "confidential" ? "on" : ""}`}>
+                <input type="radio" checked={anonymity === "confidential"} onChange={() => setAnonymity("confidential")} />
+                <span><strong>{t("intConfidential")}</strong><small>{t("intConfidentialSub")}</small></span>
+              </label>
+              {anonymity === "confidential" && (
+                <input placeholder={t("intContact")} value={contact} onChange={(e) => setContact(e.target.value)} />
+              )}
+            </section>
+            <section className="panel">
+              <textarea rows={5} placeholder={drugs ? t("drugWhat") : t("intWhat")} value={text} onChange={(e) => setText(e.target.value)} />
+              <VoiceRecorder value={audio} onChange={setAudio} />
+            </section>
+            {drugs && (
+              <section className="panel">
+                <label className="toggle">
+                  <input type="checkbox" checked={withPlace} onChange={(e) => setWithPlace(e.target.checked)} />
+                  <span /> {t("drugAddPlace")}
+                </label>
+                {withPlace && <LocationPicker value={place} onChange={setPlace} height={200} />}
+                <p className="hint">📍 {t("drugBlur")}</p>
+              </section>
+            )}
+            {redirect && <div className="alert info">{redirect}</div>}
+            <ErrorBox error={error} />
+            {busy ? <Spinner /> : <button className="btn violet wide big" onClick={start}><Icon name="lock" size={18} /> {t("intStart")}</button>}
+            <p className="hint">⚖️ Making a false report is an offence. The investigating body, not this app, decides what happened.</p>
+          </>
+        )}
         <details className="panel">
           <summary>{t("intTrack")}</summary>
           <div className="row gap wrap">
@@ -104,6 +195,7 @@ export default function Integrity() {
 
   return (
     <div className="stack">
+      <QuickExit />
       <section className="case-box no-print">
         <h2>{t("intCase")}</h2>
         <div className="case-ids">
@@ -114,6 +206,8 @@ export default function Integrity() {
         <p className="case-route"><span className="pill s-in_progress"><i />{status}</span> → {kase.body_name}</p>
       </section>
 
+      {kase.safety_note && <div className="alert info no-print">🛡️ {kase.safety_note}</div>}
+      {kase.has_location && <p className="hint no-print">📍 Location saved as an area of about 100 m, never an exact point.</p>}
       {kase.urgent && (
         <div className="alert danger no-print">
           ⏰ {kase.urgent_message} <a className="btn danger" href={`tel:${kase.hotline}`}>📞 {t("intCall")} {kase.hotline}</a>
@@ -136,7 +230,7 @@ export default function Integrity() {
             <div className="row gap wrap">
               {kase.status === "interviewing" && <button className="btn primary" onClick={answer}>{t("intAnswer")}</button>}
               <button className={`btn ${kase.status === "ready" ? "primary big" : "link"}`} onClick={finalize}>
-                {kase.status === "ready" ? t("intPrepare") : t("intSkip")}
+                {kase.status === "ready" ? (kase.body === "pnb" ? "Prepare my report" : t("intPrepare")) : t("intSkip")}
               </button>
             </div>
           )}
@@ -147,7 +241,7 @@ export default function Integrity() {
         <h3>What we have so far</h3>
         <dl className="facts">
           {Object.entries(kase.facts || {}).filter(([k, v]) => FACT_LABELS[k] && v).map(([k, v]) => (
-            <div key={k}><dt>{FACT_LABELS[k]}</dt><dd>{String(v)}</dd></div>
+            <div key={k}><dt>{FACT_LABELS[k]}</dt><dd>{shown(v)}</dd></div>
           ))}
         </dl>
       </section>
@@ -156,7 +250,7 @@ export default function Integrity() {
         <>
           <section className="panel letter print-area">
             <div className="row between no-print">
-              <h2>📄 Complaint</h2>
+              <h2>📄 {kase.body === "pnb" ? "Information report" : "Complaint"}</h2>
               <div className="seg">
                 <button className={letterLang === "en" ? "on" : ""} onClick={() => setLetterLang("en")}>English</button>
                 <button className={letterLang === "si" ? "on" : ""} onClick={() => setLetterLang("si")}>සිංහල</button>

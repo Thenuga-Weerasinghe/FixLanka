@@ -152,6 +152,9 @@ class IntegrityCase(Base):
     status: Mapped[str] = mapped_column(String(20), default="interviewing")  # interviewing | ready | prepared | sent
     body: Mapped[str] = mapped_column(String(10), default="ciaboc")
     badge_key: Mapped[str] = mapped_column(String(40), default="", index=True)  # normalised badge no. for pattern flag
+    # Approximate place, rounded to ~110 m before saving so a report can't pinpoint the citizen's home.
+    lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lng: Mapped[float | None] = mapped_column(Float, nullable=True)
     conversation: Mapped[list] = mapped_column(JSON, default=list)  # [{"role": "citizen"|"ai", "text": ...}]
     facts: Mapped[dict] = mapped_column(JSON, default=dict)
     letter: Mapped[dict] = mapped_column(JSON, default=dict)

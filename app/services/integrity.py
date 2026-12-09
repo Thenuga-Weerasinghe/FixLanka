@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from ..ai import gemini
 from ..ai.gemini import Media
 from ..models import IntegrityCase
+from .geo import distance_m
 from .serialize import iso
 
 BODIES = {
@@ -25,7 +26,13 @@ BODIES = {
                "short": "CIABOC", "hotline": "1954", "email": "ciaboc_gen@ciaboc.gov.lk"},
     "npc": {"name": "National Police Commission, Public Complaints Investigation Division",
             "short": "National Police Commission", "hotline": "1960", "email": ""},
+    "pnb": {"name": "Sri Lanka Police, narcotics information line (Police Special Bureau)",
+            "short": "Police narcotics line", "hotline": "1997", "email": "1997@police.lk"},
 }
+HELP = {"name": "National Dangerous Drugs Control Board (NDDCB)", "hotline": "1927",
+        "message": "Free, confidential help to stop using drugs: treatment, rehabilitation and counselling, "
+                   "for the person and their family. Nobody is reported to the police for calling."}
+HOTSPOT_RADIUS_M = 300
 FALSE_COMPLAINT_WARNING = ("Making a false complaint is an offence. Only report what you saw or experienced. "
                            "The investigating body, not this app, decides what happened.")
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -59,6 +66,11 @@ def _conversation_text(conv: list[dict]) -> str:
     return "\n".join(f"{'Citizen' if m['role'] == 'citizen' else 'Assistant'}: {m['text']}" for m in conv)
 
 
+def _approx(v: float | None) -> float | None:
+    """Round to 3 decimals (~110 m) so the stored point is an area, not a doorstep."""
+    return None if v is None else round(float(v), 3)
+
+
 def _badge_key(badge: str) -> str:
     return re.sub(r"[^A-Z0-9]", "", (badge or "").upper())
 
@@ -78,7 +90,8 @@ def case_json(db: Session, c: IntegrityCase, *, for_investigator: bool = False) 
         "facts": {k: facts.get(k) for k in ("kind", "official_type", "badge_number", "rank_or_role",
                                             "official_name", "station_or_office", "date", "time", "place",
                                             "amount_lkr", "what_happened_en", "vehicle_numbers", "witnesses",
-                                            "still_ongoing", "bribe_paid")},
+                                            "still_ongoing", "bribe_paid", "drug_activity", "drug_types",
+                                            "time_pattern", "near_school", "people_description")},
         "missing_fields": facts.get("missing_fields", []),
         "next_question": facts.get("next_question", "") if c.status == "interviewing" else "",
         "conversation": c.conversation,
@@ -87,10 +100,14 @@ def case_json(db: Session, c: IntegrityCase, *, for_investigator: bool = False) 
                            f"investigators can act before the money is paid.") if urgent else "",
         "letter": c.letter or None,
         "warning": FALSE_COMPLAINT_WARNING,
+        "safety_note": ("For your safety: don't watch, follow, photograph or confront anyone. "
+                        "If someone is in danger right now, call 119.") if c.body == "pnb" else "",
+        "has_location": c.lat is not None,
     }
     if for_investigator:
         data["contact"] = c.contact if c.anonymity == "confidential" else None
         data["created_at"] = iso(c.created_at)
+        data["lat"], data["lng"] = c.lat, c.lng
         data["same_badge_reports"] = (db.query(IntegrityCase).filter(IntegrityCase.badge_key == c.badge_key).count()
                                       if c.badge_key else 1)
     return data
@@ -112,11 +129,15 @@ async def _update_from_ai(c: IntegrityCase, audio: Media | None) -> None:
         c.status = "ready"
 
 
-async def start(db: Session, *, text: str, audio: Media | None, anonymity: str, contact: str | None) -> dict:
+async def start(db: Session, *, text: str, audio: Media | None, anonymity: str, contact: str | None,
+                lat: float | None = None, lng: float | None = None) -> dict:
     if not (text.strip() or audio):
         raise HTTPException(422, "Tell us what happened, by text or voice.")
     conv = [{"role": "citizen", "text": text.strip() or "(voice note)"}]
     ex = await gemini.extract_integrity(_conversation_text(conv), audio)
+    if ex.seeking_help:
+        return {"status": "help", "help": HELP,
+                "message": ex.redirect or "Someone needs help to stop using drugs. Call 1927."}
     if not ex.is_integrity_case:
         return {"status": "redirect", "message": ex.redirect or "This doesn't look like misconduct by an official."}
     pin = f"{secrets.randbelow(10**6):06d}"
@@ -124,7 +145,8 @@ async def start(db: Session, *, text: str, audio: Media | None, anonymity: str, 
     code = "IC-" + "".join(secrets.choice(_ALPHABET) for _ in range(8))
     c = IntegrityCase(code=code, pin_salt=salt, pin_hash=_hash(salt, pin),
                       anonymity="confidential" if anonymity == "confidential" else "anonymous",
-                      contact=contact if anonymity == "confidential" else None, conversation=conv)
+                      contact=contact if anonymity == "confidential" else None, conversation=conv,
+                      lat=_approx(lat), lng=_approx(lng))
     if ex.transcript:
         conv[0]["text"] = (text.strip() + " " + ex.transcript).strip()
     c.facts = ex.model_dump(mode="json")
@@ -167,3 +189,47 @@ def mark_sent(db: Session, c: IntegrityCase) -> dict:
     c.status = "sent"
     db.commit()
     return case_json(db, c)
+
+
+def hotspots(db: Session) -> dict:
+    """Investigator view: separate anonymous drug reports that point at the same area (within 300 m).
+    2 reports = pattern, 3+ = hotspot. Also badge numbers named by more than one complaint.
+    A pattern is a reason to look, never proof."""
+    drug = [c for c in db.query(IntegrityCase).filter(IntegrityCase.body == "pnb").all() if c.lat is not None]
+    clusters: list[dict] = []
+    for c in sorted(drug, key=lambda x: x.id):
+        for cl in clusters:
+            if distance_m(cl["lat"], cl["lng"], c.lat, c.lng) <= HOTSPOT_RADIUS_M:
+                cl["cases"].append(c)
+                n = len(cl["cases"])
+                cl["lat"] += (c.lat - cl["lat"]) / n
+                cl["lng"] += (c.lng - cl["lng"]) / n
+                break
+        else:
+            clusters.append({"lat": c.lat, "lng": c.lng, "cases": [c]})
+    out = []
+    for cl in clusters:
+        cases = cl["cases"]
+        facts = [x.facts or {} for x in cases]
+        types = sorted({t.strip() for f in facts for t in (f.get("drug_types") or "").split(",") if t.strip()})
+        out.append({
+            "lat": round(cl["lat"], 4), "lng": round(cl["lng"], 4), "reports": len(cases),
+            "level": "hotspot" if len(cases) >= 3 else "pattern" if len(cases) == 2 else "single",
+            "near_school": any(f.get("near_school") for f in facts),
+            "drug_types": types,
+            "time_patterns": sorted({f.get("time_pattern") for f in facts if f.get("time_pattern")}),
+            "places": sorted({f.get("place") for f in facts if f.get("place")}),
+            "latest": iso(max(x.created_at for x in cases)),
+            "case_codes": [x.code for x in cases],
+        })
+    out.sort(key=lambda h: (-h["reports"], not h["near_school"]))
+    badges: dict[str, list[IntegrityCase]] = defaultdict(list)
+    for c in db.query(IntegrityCase).filter(IntegrityCase.badge_key != "").all():
+        badges[c.badge_key].append(c)
+    badge_patterns = sorted(
+        [{"badge": (cs[0].facts or {}).get("badge_number") or k, "reports": len(cs),
+          "stations": sorted({(x.facts or {}).get("station_or_office") for x in cs if (x.facts or {}).get("station_or_office")}),
+          "kinds": sorted({(x.facts or {}).get("kind") for x in cs if (x.facts or {}).get("kind")}),
+          "case_codes": [x.code for x in cs]}
+         for k, cs in badges.items() if len(cs) >= 2], key=lambda b: -b["reports"])
+    return {"radius_m": HOTSPOT_RADIUS_M, "hotspots": out, "badge_patterns": badge_patterns}
