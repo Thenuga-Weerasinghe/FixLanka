@@ -37,6 +37,7 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 | 🤝 | Help, not police | "Someone needs help to quit" goes to the NDDCB treatment helpline 1927, and no case is created |
 | 🔥 | AI hotspot detection | Separate drug reports within 300 m become a pattern (2) or hotspot (3+), flagged when near a school |
 | 👮 | Badge patterns | The same badge number in separate complaints is flagged for investigators (a lead, never proof) |
+| ☰ | Menu + settings | Menu bar on laptops, slide-in menu on phones: Transparency, Staff portal, How it works, language, **Light / Dark / Auto theme**, larger text, less animation, help lines, "Forget me on this device" |
 | 🚪 | Quick exit | One tap (or Esc twice) leaves Safe-report mode for a harmless page and removes it from Back history |
 
 <p>
@@ -136,7 +137,9 @@ uvicorn app.main:app --reload
   To change the screens: `cd frontend && npm install && npm run dev`, then `npm run build`.
 - **No API key?** It runs in **mock mode** (simple rules), shown by the yellow MOCK badge.
   With `GEMINI_API_KEY` the badge turns green and real Gemini is used.
-- **Empty map?** Admin → **+ Add sample city data** adds 20 sample problems across all 12 departments.
+- **Sample data loads by itself** when the database is empty (20 problems across all 12 departments + 7 Safe-report cases,
+  all marked "sample data"). Set `DEMO_AUTO_SEED=0` in `.env` to turn that off. Admin → Reset all data wipes everything
+  (restart the server to get the samples back, or press **+ Add sample city data**).
 - **Phone:** camera, GPS and mic need https. Run `cloudflared tunnel --url http://localhost:8000`
   and open the https link it prints.
 - Voice notes need **ffmpeg** (`winget install ffmpeg`). Tests: `pytest -q`.

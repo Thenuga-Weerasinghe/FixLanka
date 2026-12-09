@@ -5,7 +5,7 @@ import tempfile
 
 tmp = tempfile.mkdtemp()
 os.environ.update(AI_MOCK="1", DATABASE_URL=f"sqlite:///{tmp}/test.db", STORAGE_DIR=f"{tmp}/storage",
-                  GEMINI_API_KEY="")
+                  GEMINI_API_KEY="", DEMO_AUTO_SEED="0")
 
 from fastapi.testclient import TestClient  # noqa: E402
 from PIL import Image, ImageDraw  # noqa: E402

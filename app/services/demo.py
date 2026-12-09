@@ -147,14 +147,18 @@ def seed_sample_city(db: Session) -> int:
                    deadline=deadline_for(sev, created))
         db.add(t)
         events = [("created", created, title), ("assigned", created, office.name if office else "")]
+        # Other people's reports arrive in the first part of the ticket's life: before work starts and
+        # never after the fix or in the future.
+        end = created + timedelta(days=fix_after) if status == TicketStatus.FIXED else now
+        window = (end - created) * 0.5
         for i in range(n_reports):
+            at = created + window * (i / max(1, n_reports - 1)) if i else created
             db.add(Report(ticket=t, kind="new" if i == 0 else "duplicate", reporter_token=secrets.token_urlsafe(16),
-                          lat=lat, lng=lng, created_at=created + timedelta(hours=i * 3),
-                          ai_json={"sample": True}))
+                          lat=lat, lng=lng, created_at=at, ai_json={"sample": True}))
             if i:
-                events.append(("merged", created + timedelta(hours=i * 3), "Duplicate report merged"))
+                events.append(("merged", at, "Another person reported this"))
         if status in (TicketStatus.IN_PROGRESS, TicketStatus.FIXED):
-            events.append(("in_progress", created + timedelta(days=min(age, fix_after or age) * 0.3), ""))
+            events.append(("in_progress", created + (end - created) * 0.55, ""))
         if escalated:
             t.escalated_at = t.deadline + timedelta(hours=2)
             events.append(("escalated", t.escalated_at, f"Overdue repair: {t.code} - {title}"))

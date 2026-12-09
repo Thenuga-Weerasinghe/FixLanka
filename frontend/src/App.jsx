@@ -11,6 +11,8 @@ import Integrity from "./pages/Integrity.jsx";
 import Investigator from "./pages/Investigator.jsx";
 import Staff from "./pages/Staff.jsx";
 import Login from "./pages/Login.jsx";
+import About from "./pages/About.jsx";
+import { Drawer, MenuBar, ThemeToggle } from "./components/Menu.jsx";
 import { PAGE_ROLES, useStaff } from "./staff.js";
 import Officer from "./pages/Officer.jsx";
 import Admin from "./pages/Admin.jsx";
@@ -107,6 +109,8 @@ export default function App() {
   const [aiMode, setAiMode] = useState("");
   const staff = ["officer", "admin", "investigator", "staff", "login"].includes(route[0]);
   const user = useStaff();
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [route.join("/")]); // close the menu after navigating
 
   useEffect(() => { api.health().then((h) => setAiMode(h.ai_mode)).catch(() => setAiMode("offline")); }, []);
   useEffect(() => { if (route[0] === "activity") setUnread(0); }, [route]);
@@ -140,6 +144,7 @@ export default function App() {
     case "integrity": page = <Integrity />; break;
     case "officer": page = <Officer />; break;
     case "investigator": page = <Investigator />; break;
+    case "about": page = <About />; break;
     case "staff": page = <Staff />; break;
     case "admin": case "city": page = <Admin publicView={route[0] === "city"} />; break;
     default: page = <Home />;
@@ -161,6 +166,7 @@ export default function App() {
         <div className="bg-glow" aria-hidden="true" />
         <header className="topbar">
           <a href={staff ? "#/staff" : "#/"} className="brand"><Logo /> <span>{APP_NAME}</span>{staff && <em>Staff</em>}</a>
+          {!staff && <MenuBar route={route} />}
           <div className="row gap">
             {aiMode && (
               <span className={`ai-mode ${aiMode}`} title={aiMode === "gemini" ? "Real Gemini AI" : "Mock AI (no key)"}>
@@ -172,9 +178,12 @@ export default function App() {
                 {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
               </select>
             )}
+            <ThemeToggle />
+            <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Menu"><Icon name="menu" size={20} /></button>
           </div>
         </header>
-        <main className={fullBleed ? "bleed" : ["", "city"].includes(route[0] || "") ? "wide" : ""}>{page}</main>
+        <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} staff={staff} />
+        <main className={fullBleed ? "bleed" : ["", "city", "about"].includes(route[0] || "") ? "wide" : ""}>{page}</main>
         {!staff && <TabBar route={route} unread={unread} />}
         <Toasts items={toasts} onClose={(id) => setToasts((o) => o.filter((x) => x.id !== id))} />
       </div>

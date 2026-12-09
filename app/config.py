@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     max_photos: int = 3
     max_upload_mb: int = 8
 
+    # --- Demo ---
+    # Fill an empty database with the sample city (20 problems + 7 Safe-report cases) on start.
+    # Set DEMO_AUTO_SEED=0 for a real deployment.
+    demo_auto_seed: bool = True
+
     # --- Staff login ---
     # Demo accounts are created on first start with this password. Change it, or set
     # STAFF_DEMO_ACCOUNTS=0 to hide the one-click demo list on the login page.
