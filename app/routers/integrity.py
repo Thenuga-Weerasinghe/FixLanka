@@ -64,6 +64,17 @@ def view(code: str, body: PinBody, db: Session = Depends(get_db)):
     return integrity.case_json(db, integrity.get_case(db, code, body.pin))
 
 
+class ReplyBody(BaseModel):
+    pin: str
+    text: str
+
+
+@router.post("/integrity/{code}/messages")
+def reply(code: str, body: ReplyBody, db: Session = Depends(get_db)):
+    """The anonymous reporter answers an investigator's question. Only the code + PIN prove who may write."""
+    return integrity.reporter_reply(db, integrity.get_case(db, code, body.pin), body.text)
+
+
 @router.post("/integrity/{code}/finalize")
 async def finalize(code: str, body: PinBody, db: Session = Depends(get_db)):
     """AI writes the formal complaint (English + Sinhala) addressed to CIABOC or the NPC."""
@@ -102,3 +113,27 @@ def patterns(db: Session = Depends(get_db), user: StaffUser = Depends(auth.requi
     """Drug-report hotspots (narcotics) and badge numbers in several complaints (CIABOC / NPC).
     Patterns are leads to look into, never proof."""
     return integrity.hotspots(db, user.agency)
+
+
+class StatusBody(BaseModel):
+    status: str
+    note: str = ""
+
+
+class MessageBody(BaseModel):
+    text: str
+
+
+@router.post("/admin/integrity/{code}/status", tags=["admin"])
+def set_status(code: str, body: StatusBody, db: Session = Depends(get_db),
+               user: StaffUser = Depends(auth.require("investigator"))):
+    """received | investigating | closed_action | closed_insufficient | referred. The reporter sees it with
+    their code + PIN, with the note. Audit-logged."""
+    return integrity.set_investigation(db, user, code, body.status, body.note)
+
+
+@router.post("/admin/integrity/{code}/messages", tags=["admin"])
+def ask_reporter(code: str, body: MessageBody, db: Session = Depends(get_db),
+                 user: StaffUser = Depends(auth.require("investigator"))):
+    """Ask the anonymous reporter a question. They see it next time they open the case. Audit-logged."""
+    return integrity.investigator_message(db, user, code, body.text)

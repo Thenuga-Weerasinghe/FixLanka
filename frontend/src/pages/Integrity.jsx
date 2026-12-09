@@ -3,7 +3,7 @@ import { api } from "../api.js";
 import { useT } from "../i18n.js";
 import VoiceRecorder from "../components/VoiceRecorder.jsx";
 import LocationPicker from "../components/LocationPicker.jsx";
-import { ErrorBox, Icon, Spinner } from "../components/bits.jsx";
+import { ErrorBox, Icon, Spinner, fmtDate } from "../components/bits.jsx";
 
 const FACT_LABELS = {
   kind: "Type", official_type: "Official", badge_number: "Badge / service no.", rank_or_role: "Rank / role",
@@ -46,6 +46,59 @@ export function QuickExit() {
   );
 }
 
+const INV_STEPS = [["sent", "invSent"], ["received", "invReceived"], ["investigating", "invInvestigating"], ["closed", "invClosed"]];
+
+// After sending: where the case is, plus an anonymous two-way mailbox with the investigators.
+function Tracker({ kase, pin, onUpdate, t }) {
+  const [reply, setReply] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const inv = kase.investigation || "";
+  const level = inv.startsWith("closed") || inv === "referred" ? 3 : inv === "investigating" ? 2 : inv === "received" ? 1 : 0;
+  const act = async (fn) => {
+    setBusy(true); setErr(null);
+    try { onUpdate(await fn()); } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return (
+    <section className="panel tracker no-print">
+      <div className="panel-head">
+        <h2>{t("tracker")}</h2>
+        <button className="btn ghost sm" disabled={busy} onClick={() => act(() => api.integrityView(kase.case_code, pin))}>↻ {t("refresh")}</button>
+      </div>
+      <ol className="stepper">
+        {INV_STEPS.map(([k, label], i) => (
+          <li key={k} className={i < level ? "done" : i === level ? (level === 3 ? "done" : "now") : ""}>
+            <span className="dot">{i < level || level === 3 ? "✓" : i + 1}</span>
+            <span className="lbl">{i === 3 && level === 3 ? kase.investigation_label.replace("Closed: ", "") : t(label)}</span>
+          </li>
+        ))}
+      </ol>
+      <p className="tracker-status"><strong>{kase.investigation_label}</strong>{kase.public_note && <> · {kase.public_note}</>}</p>
+
+      <h3>💬 {t("mailbox")}</h3>
+      <p className="hint">{t("mailboxSub")}</p>
+      <div className="chat">
+        {kase.messages.filter((m) => m.from !== "system").length === 0 && <p className="muted small">{t("noMessages")}</p>}
+        {kase.messages.map((m, i) => m.from === "system"
+          ? <p key={i} className="sys-msg">• {m.text} · {fmtDate(m.at)}</p>
+          : <div key={i} className={`bubble ${m.from === "reporter" ? "citizen" : "ai inv"}`}>
+              <small>{m.from === "reporter" ? t("fromYou") : t("fromInvestigators")} · {fmtDate(m.at)}</small>{m.text}
+            </div>)}
+      </div>
+      {!inv.startsWith("closed") && (
+        <div className="reply-row">
+          <textarea rows={2} placeholder={t("writeReply")} value={reply} onChange={(e) => setReply(e.target.value)} />
+          <button className="btn violet" disabled={busy || !reply.trim()}
+            onClick={() => act(async () => { const r = await api.integrityReply(kase.case_code, pin, reply); setReply(""); return r; })}>
+            <Icon name="lock" size={16} /> {t("sendReply")}
+          </button>
+        </div>
+      )}
+      <ErrorBox error={err} />
+    </section>
+  );
+}
+
 function HelpPanel({ t, onBack }) {
   return (
     <div className="stack">
@@ -80,6 +133,7 @@ export default function Integrity() {
   const [letterLang, setLetterLang] = useState("en");
   const [topic, setTopic] = useState(null);
   const [withPlace, setWithPlace] = useState(false);
+  const [showCode, setShowCode] = useState(false);
   const [place, setPlace] = useState(null);
 
   async function run(fn) {
@@ -109,7 +163,7 @@ export default function Integrity() {
   const markSent = async () => { const r = await run(() => api.integritySent(kase.case_code, pin)); if (r) setKase(r); };
   const openCase = async () => {
     const r = await run(() => api.integrityView(track.code.trim(), track.pin.trim()));
-    if (r) { setKase(r); setPin(track.pin.trim()); setStep("case"); }
+    if (r) { setKase(r); setPin(track.pin.trim()); setShowCode(true); setStep("case"); }
   };
 
   if (step === "intro") {
@@ -211,10 +265,25 @@ export default function Integrity() {
       ) : (
         <section className="case-box anon no-print">
           <h2>🔒 Anonymous Report</h2>
-          <p className="hint">No personal details or tracking code are stored. Once submitted, it goes straight to {kase.body_name}.</p>
+          <p className="hint">No personal details are stored. Once submitted, it goes straight to {kase.body_name}.</p>
+          {showCode ? (
+            <>
+              <div className="case-ids">
+                <div><small>Code</small><strong>{kase.case_code}</strong></div>
+                <div><small>PIN</small><strong>{pin}</strong></div>
+              </div>
+              <p className="hint">✍️ {t("intWriteDown")}</p>
+            </>
+          ) : (
+            <button className="btn ghost wide get-code" onClick={() => setShowCode(true)}>
+              🔑 {t("getCode")}<small>{t("getCodeSub")}</small>
+            </button>
+          )}
           <p className="case-route"><span className="pill s-in_progress"><i />{status}</span> → {kase.body_name}</p>
         </section>
       )}
+
+      {kase.status === "sent" && <Tracker kase={kase} pin={pin} onUpdate={setKase} t={t} />}
 
       {kase.safety_note && <div className="alert info no-print">🛡️ {kase.safety_note}</div>}
       {kase.has_location && <p className="hint no-print">📍 Location saved as an area of about 100 m, never an exact point.</p>}
@@ -273,7 +342,7 @@ export default function Integrity() {
           {letter.delivered ? (
             <div className="sent-anon no-print">
               <span className="sent-ic"><Icon name="check" size={26} stroke={3} /></span>
-              <div><strong>{t("sentAnon")} → {letter.to}</strong><p>{kase.anonymity === "confidential" ? t("sentAnonSub") : t("sentAnonNoTrack")}</p></div>
+              <div><strong>{t("sentAnon")} → {letter.to}</strong><p>{kase.anonymity === "confidential" || showCode ? t("sentAnonSub") : t("sentAnonNoTrack")}</p></div>
             </div>
           ) : (
             <button className="btn violet big wide no-print" onClick={submitAnon} disabled={busy}>

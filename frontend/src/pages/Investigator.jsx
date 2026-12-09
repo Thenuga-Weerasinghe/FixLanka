@@ -12,6 +12,50 @@ const BODY = {
   ciaboc: { label: "Bribery", icon: "💰", cls: "b-ciaboc" },
   npc: { label: "Police conduct", icon: "👮", cls: "b-npc" },
 };
+const INV_OPTIONS = [
+  ["received", "Received"], ["investigating", "Investigating"], ["closed_action", "Closed: action taken"],
+  ["closed_insufficient", "Closed: not enough evidence"], ["referred", "Referred elsewhere"],
+];
+const INV_LABEL = Object.fromEntries(INV_OPTIONS);
+
+// Investigator controls: status the reporter sees + the anonymous mailbox.
+function CaseWork({ d, onChange }) {
+  const [status, setStatus] = useState(d.investigation || "received");
+  const [note, setNote] = useState(d.public_note || "");
+  const [msg, setMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(null);
+  const act = async (fn) => {
+    setBusy(true); setErr(null);
+    try { onChange(await fn()); } catch (e) { setErr(e); } finally { setBusy(false); }
+  };
+  return (
+    <div className="case-work">
+      <div className="cw-col">
+        <h4>Status the reporter sees</h4>
+        <div className="seg">{INV_OPTIONS.map(([k, l]) => <button key={k} className={status === k ? "on" : ""} onClick={() => setStatus(k)}>{l}</button>)}</div>
+        <input placeholder="Short note for the reporter (optional, no names)" value={note} onChange={(e) => setNote(e.target.value)} />
+        <button className="btn violet sm" disabled={busy} onClick={() => act(() => api.integritySetStatus(d.case_code, status, note))}>Update status</button>
+      </div>
+      <div className="cw-col">
+        <h4>💬 Anonymous mailbox <span className="muted xs">· the reporter reads it with their code + PIN</span></h4>
+        <div className="chat">
+          {d.messages.length === 0 && <p className="muted small">No messages yet.</p>}
+          {d.messages.map((m, i) => m.from === "system"
+            ? <p key={i} className="sys-msg">• {m.text}</p>
+            : <div key={i} className={`bubble ${m.from === "investigator" ? "citizen" : "ai inv"}`}><small>{m.from === "investigator" ? "You (investigator)" : "Reporter"}</small>{m.text}</div>)}
+        </div>
+        <div className="reply-row">
+          <textarea rows={2} placeholder="Ask the reporter a question" value={msg} onChange={(e) => setMsg(e.target.value)} />
+          <button className="btn violet sm" disabled={busy || !msg.trim()}
+            onClick={() => act(async () => { const r = await api.integrityAsk(d.case_code, msg); setMsg(""); return r; })}>Send</button>
+        </div>
+      </div>
+      <ErrorBox error={err} />
+    </div>
+  );
+}
+
 const LEVEL_COLOR = { hotspot: "#ff5d6c", pattern: "#fbbf24", single: "#9b7bff" };
 const LABELS = {
   what_happened_en: "What happened", place: "Place", time_pattern: "When", drug_types: "Drugs",
@@ -69,13 +113,13 @@ export default function Investigator() {
   };
   const [focus, setFocus] = useState(null);
 
+  const reload = () => Promise.all([api.integrityCases(), api.integrityPatterns()])
+    .then(([c, p]) => { setCases(c); setPat(p); }).catch(setError);
   useEffect(() => {
-    const load = () => Promise.all([api.integrityCases(), api.integrityPatterns()])
-      .then(([c, p]) => { setCases(c); setPat(p); }).catch(setError);
-    load();
-    const id = setInterval(load, 15000);
+    reload();
+    const id = setInterval(reload, 15000);
     return () => clearInterval(id);
-  }, []);
+  }, []); // eslint-disable-line
 
   const list = cases || [];
   if (error) return <ErrorBox error={error} />;
@@ -167,7 +211,10 @@ export default function Investigator() {
                     <strong>{c.summary || "(no summary yet)"}</strong>
                     <span className="small muted mono">{c.case_code} · {b.label} · {timeAgo(c.created_at)}{c.same_badge_reports > 1 ? ` · badge in ${c.same_badge_reports} complaints` : ""}</span>
                   </span>
-                  <span className={`pill ${c.status === "sent" ? "s-fixed" : "s-in_progress"}`}><i />{c.status}</span>
+                  <span className="case-pills">
+                    {c.new_replies > 0 && <span className="pill crit">💬 {c.new_replies} new</span>}
+                    <span className={`pill ${c.investigation?.startsWith("closed") ? "s-fixed" : c.investigation ? "s-in_progress" : "s-open"}`}><i />{INV_LABEL[c.investigation] || (c.status === "sent" ? "New" : c.status)}</span>
+                  </span>
                 </button>
                 {isOpen && !detail[c.case_code] && <Spinner />}
                 {isOpen && detail[c.case_code] && ((d) => (
@@ -185,6 +232,7 @@ export default function Investigator() {
                       {d.conversation.slice(0, 6).map((m, i) => <div key={i} className={`bubble ${m.role}`}>{m.text}</div>)}
                     </div>
                     {d.letter && <p className="small">📄 <strong>{d.letter.subject}</strong>{d.letter.delivered && <span className="pill s-fixed" style={{ marginLeft: 8 }}><i />received via FixLanka, sender unknown</span>}</p>}
+                    <CaseWork d={d} onChange={(nd) => { setDetail((x) => ({ ...x, [c.case_code]: nd })); reload(); }} />
                   </div>
                 ))(detail[c.case_code])}
               </li>

@@ -156,6 +156,10 @@ class IntegrityCase(Base):
     # Approximate place, rounded to ~110 m before saving so a report can't pinpoint the citizen's home.
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
+    # What the investigators are doing with it (the reporter sees this with code + PIN):
+    # received | investigating | closed_action | closed_insufficient | referred
+    investigation: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    public_note: Mapped[str | None] = mapped_column(Text, nullable=True)  # short note the reporter can read
     conversation: Mapped[list] = mapped_column(JSON, default=list)  # [{"role": "citizen"|"ai", "text": ...}]
     facts: Mapped[dict] = mapped_column(JSON, default=dict)
     letter: Mapped[dict] = mapped_column(JSON, default=dict)
@@ -198,3 +202,14 @@ class AuditLog(Base):
     action: Mapped[str] = mapped_column(String(60))
     target: Mapped[str] = mapped_column(String(60), default="")
     detail: Mapped[str] = mapped_column(Text, default="")
+
+
+class IntegrityMessage(Base):
+    """Anonymous two-way mailbox between investigators and the reporter.
+    The reporter reads and replies only with the case code + PIN; nobody learns who the other side is."""
+    __tablename__ = "integrity_messages"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(ForeignKey("integrity_cases.id"), index=True)
+    sender: Mapped[str] = mapped_column(String(20))  # investigator | reporter | system
+    text: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

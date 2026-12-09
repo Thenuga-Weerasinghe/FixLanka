@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from ..ai import gemini
 from ..ai.gemini import Media
-from ..models import IntegrityCase
+from ..models import IntegrityCase, IntegrityMessage
 from .geo import distance_m
 from .serialize import iso
 
@@ -33,6 +33,15 @@ HELP = {"name": "National Dangerous Drugs Control Board (NDDCB)", "hotline": "19
         "message": "Free, confidential help to stop using drugs: treatment, rehabilitation and counselling, "
                    "for the person and their family. Nobody is reported to the police for calling."}
 HOTSPOT_RADIUS_M = 300
+
+INVESTIGATION = {  # what the reporter sees
+    "received": "Received by investigators",
+    "investigating": "Under investigation",
+    "closed_action": "Closed: action taken",
+    "closed_insufficient": "Closed: not enough evidence to act",
+    "referred": "Referred to another authority",
+}
+MAX_MESSAGES = 40
 FALSE_COMPLAINT_WARNING = ("Making a false complaint is an offence. Only report what you saw or experienced. "
                            "The investigating body, not this app, decides what happened.")
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
@@ -64,6 +73,70 @@ def get_case(db: Session, code: str, pin: str) -> IntegrityCase:
 
 def _conversation_text(conv: list[dict]) -> str:
     return "\n".join(f"{'Citizen' if m['role'] == 'citizen' else 'Assistant'}: {m['text']}" for m in conv)
+
+
+def _messages(db: Session, c: IntegrityCase) -> list:
+    return db.query(IntegrityMessage).filter(IntegrityMessage.case_id == c.id).order_by(IntegrityMessage.id).all()
+
+
+def _new_replies(db: Session, c: IntegrityCase) -> int:
+    """Reporter messages that arrived after the investigators last wrote."""
+    count = 0
+    for m in reversed(_messages(db, c)):
+        if m.sender != "reporter":
+            break
+        count += 1
+    return count
+
+
+def _add_message(db: Session, c: IntegrityCase, sender: str, text: str) -> None:
+    text = (text or "").strip()
+    if not text:
+        raise HTTPException(422, "Write a message first.")
+    if len(text) > 2000:
+        raise HTTPException(422, "Please keep it under 2000 characters.")
+    if db.query(IntegrityMessage).filter(IntegrityMessage.case_id == c.id).count() >= MAX_MESSAGES:
+        raise HTTPException(429, "This case has too many messages. Call the hotline instead.")
+    db.add(IntegrityMessage(case_id=c.id, sender=sender, text=text))
+
+
+def reporter_reply(db: Session, c: IntegrityCase, text: str) -> dict:
+    """The anonymous reporter answers the investigators (only possible with code + PIN)."""
+    if c.status != "sent":
+        raise HTTPException(409, "Send your report first; then you can message the investigators here.")
+    _add_message(db, c, "reporter", text)
+    db.commit()
+    return case_json(db, c)
+
+
+def investigator_message(db: Session, user, code: str, text: str) -> dict:
+    from .auth import audit
+    c = _for_agency(db, user, code)
+    _add_message(db, c, "investigator", text)
+    audit(db, user, "messaged reporter", c.code)
+    db.commit()
+    return case_json(db, c, for_investigator=True)
+
+
+def set_investigation(db: Session, user, code: str, status: str, note: str) -> dict:
+    from .auth import audit
+    if status not in INVESTIGATION:
+        raise HTTPException(422, f"Status must be one of: {', '.join(INVESTIGATION)}.")
+    c = _for_agency(db, user, code)
+    c.investigation = status
+    c.public_note = (note or "").strip()[:500] or c.public_note
+    db.add(IntegrityMessage(case_id=c.id, sender="system",
+                            text=INVESTIGATION[status] + (f": {note.strip()}" if (note or "").strip() else "")))
+    audit(db, user, "updated case status", c.code, INVESTIGATION[status])
+    db.commit()
+    return case_json(db, c, for_investigator=True)
+
+
+def _for_agency(db: Session, user, code: str) -> IntegrityCase:
+    c = db.query(IntegrityCase).filter(IntegrityCase.code == code.strip().upper()).first()
+    if not c or (user.agency and c.body != user.agency):
+        raise HTTPException(404, "Case not found.")
+    return c
 
 
 def _approx(v: float | None) -> float | None:
@@ -103,6 +176,10 @@ def case_json(db: Session, c: IntegrityCase, *, for_investigator: bool = False) 
         "safety_note": ("For your safety: don't watch, follow, photograph or confront anyone. "
                         "If someone is in danger right now, call 119.") if c.body == "pnb" else "",
         "has_location": c.lat is not None,
+        "investigation": c.investigation,
+        "investigation_label": INVESTIGATION.get(c.investigation or "", "Waiting for investigators" if c.status == "sent" else ""),
+        "public_note": c.public_note or "",
+        "messages": [{"from": m.sender, "text": m.text, "at": iso(m.created_at)} for m in _messages(db, c)],
     }
     if for_investigator:
         data["contact"] = c.contact if c.anonymity == "confidential" else None
@@ -223,7 +300,8 @@ def investigator_list(db: Session, agency: str | None) -> list[dict]:
                                             "same_badge_reports", "lat", "lng", "anonymity")}
                    | {"summary": (f.get("what_happened_en") or "")[:160], "kind": f.get("kind", ""),
                       "near_school": bool(f.get("near_school")), "sample": bool(f.get("sample")),
-                      "delivered": bool((c.letter or {}).get("delivered"))})
+                      "delivered": bool((c.letter or {}).get("delivered")),
+                      "investigation": c.investigation, "new_replies": _new_replies(db, c)})
     return out
 
 
@@ -233,6 +311,9 @@ def investigator_open(db: Session, user, code: str) -> dict:
     if not c or (user.agency and c.body != user.agency):
         raise HTTPException(404, "Case not found.")
     audit(db, user, "opened anonymous case", c.code, f"{BODIES.get(c.body, {}).get('short', c.body)}")
+    if c.status == "sent" and not c.investigation:  # first look by the right agency = received
+        c.investigation = "received"
+        db.add(IntegrityMessage(case_id=c.id, sender="system", text=INVESTIGATION["received"]))
     db.commit()
     return case_json(db, c, for_investigator=True)
 

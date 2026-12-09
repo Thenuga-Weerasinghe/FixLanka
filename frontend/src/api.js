@@ -101,6 +101,9 @@ export const api = {
     if (audio) f.append("audio", audio, "voice.wav");
     return request(`/api/integrity/${code}/answer`, { method: "POST", form: f });
   },
+  integrityReply: (code, pin, text) => request(`/api/integrity/${code}/messages`, { method: "POST", json: { pin, text } }),
+  integritySetStatus: (code, status, note) => request(`/api/admin/integrity/${code}/status`, { method: "POST", json: { status, note } }),
+  integrityAsk: (code, text) => request(`/api/admin/integrity/${code}/messages`, { method: "POST", json: { text } }),
   integrityView: (code, pin) => request(`/api/integrity/${code}/view`, { method: "POST", json: { pin } }),
   integrityFinalize: (code, pin) => request(`/api/integrity/${code}/finalize`, { method: "POST", json: { pin } }),
   integritySubmit: (code, pin) => request(`/api/integrity/${code}/submit`, { method: "POST", json: { pin } }),

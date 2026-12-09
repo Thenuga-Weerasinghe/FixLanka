@@ -105,3 +105,26 @@ def test_investigators_see_only_their_agency_and_opening_is_logged():
     log = client.get("/api/admin/audit", headers=admin).json()
     assert any(a["action"] == "opened anonymous case" and a["target"] == drug["case_code"]
                and a["username"] == "narcotics" for a in log)
+
+
+def test_whistleblower_mailbox_and_status_tracking():
+    r = client.post("/api/integrity/start", data={"text": "Police officer badge 5566 asked Rs 5000 bribe at the town junction yesterday"}).json()
+    code, pin = r["case_code"], r["pin"]
+    client.post(f"/api/integrity/{code}/finalize", json={"pin": pin})
+    assert client.post(f"/api/integrity/{code}/messages", json={"pin": pin, "text": "too early"}).status_code == 409
+    client.post(f"/api/integrity/{code}/submit", json={"pin": pin})
+    ciaboc = login("ciaboc")
+    opened = client.get(f"/api/admin/integrity/{code}", headers=ciaboc).json()
+    assert opened["investigation"] == "received"                       # opening it = received
+    client.post(f"/api/admin/integrity/{code}/messages", json={"text": "Was the officer in uniform?"}, headers=ciaboc)
+    client.post(f"/api/admin/integrity/{code}/status", json={"status": "investigating", "note": "Inquiry started"}, headers=ciaboc)
+    seen = client.post(f"/api/integrity/{code}/view", json={"pin": pin}).json()
+    assert seen["investigation_label"] == "Under investigation" and seen["public_note"] == "Inquiry started"
+    assert any(m["from"] == "investigator" and "uniform" in m["text"] for m in seen["messages"])
+    client.post(f"/api/integrity/{code}/messages", json={"pin": pin, "text": "Yes, traffic police uniform"})
+    row = next(c for c in client.get("/api/admin/integrity", headers=ciaboc).json() if c["case_code"] == code)
+    assert row["new_replies"] == 1 and row["investigation"] == "investigating"
+    assert client.post(f"/api/integrity/{code}/messages", json={"pin": "000000", "text": "x"}).status_code == 404
+    assert client.post(f"/api/admin/integrity/{code}/status", json={"status": "closed_action"}, headers=login("narcotics")).status_code == 404
+    log = client.get("/api/admin/audit", headers=login("admin")).json()
+    assert any(a["action"] == "messaged reporter" and a["target"] == code for a in log)

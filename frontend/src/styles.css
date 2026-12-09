@@ -1417,3 +1417,22 @@ body{font-size:15px;line-height:1.55;background:var(--bg);}
 @media(prefers-reduced-motion:reduce){.home.bento .hero::before,.home.bento .v4-visible{animation:none!important;}}:root[data-motion=reduce] .home.bento .hero::before,:root[data-motion=reduce] .home.bento .v4-visible{animation:none!important;}
 
 @media(max-width:780px){html,body{max-width:100%;overflow-x:hidden;}.topbar{max-width:100%;}.home.bento{min-width:0;}}
+
+/* ---------- whistleblower tracking + anonymous mailbox ---------- */
+.get-code { flex-direction: column; align-items: flex-start; text-align: left; gap: 4px; padding: 12px 14px; }
+.get-code small { font-weight: 500; color: var(--muted); font-size: .78rem; line-height: 1.45; }
+.tracker .stepper { margin: 6px 0 2px; }
+.tracker-status { font-size: .9rem; color: var(--ink-2); }
+.tracker h3 { margin-top: 6px; }
+.sys-msg { font-size: .78rem; color: var(--muted); margin: 2px 0; }
+.bubble small { display: block; font-size: .68rem; opacity: .75; margin-bottom: 3px; font-weight: 700; }
+.bubble.ai.inv::before { content: ""; }
+.reply-row { display: flex; gap: 8px; align-items: flex-end; }
+.reply-row textarea { flex: 1; }
+.case-pills { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.case-work { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 16px; padding: 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--t-paper); }
+.case-work .cw-col { display: flex; flex-direction: column; gap: 8px; }
+.case-work h4 { margin: 0; font-size: .85rem; }
+.case-work .seg { flex-wrap: wrap; }
+.case-work .seg button { font-size: .76rem; padding: 6px 9px; }
+@media (max-width: 900px) { .case-work { grid-template-columns: 1fr; } }

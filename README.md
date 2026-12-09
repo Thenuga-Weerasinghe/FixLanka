@@ -82,6 +82,13 @@ and **every anonymous case an investigator opens** goes into the audit log (Admi
 4. Answer the AI's 1–3 questions, then **Prepare my complaint / report**.
 5. Write down the **case code + PIN**, then email, print or call the hotline shown. Track it later with the code + PIN.
 
+### After sending: the whistleblower mailbox
+
+- **Track an existing case** with the code + PIN to see a live stepper: Sent → Received → Investigating → Closed, plus any note from the investigators.
+- **Anonymous two-way messages:** investigators can ask a follow-up question; you answer from the same screen. They never learn who you are (no account, no phone, no IP stored).
+- Investigators set the status (Received / Investigating / Closed: action taken / Closed: not enough evidence / Referred elsewhere). Every change is audit-logged.
+- **Judges demo:** Integrity → Track → code `IC-DEMO1954`, PIN `246810`. Then sign in as `ciaboc` at `#/staff` to answer from the investigator side.
+
 ## Departments and what goes where
 
 | Problem type | Goes to | Officer login |
@@ -211,11 +218,14 @@ mock rules instead of crashing.
 | Citizen | `POST /api/integrity/{code}/view` | `{"pin"}` → track the case |
 | Citizen | `POST /api/integrity/{code}/finalize` | `{"pin"}` → formal complaint (English + Sinhala) |
 | Citizen | `POST /api/integrity/{code}/mark-sent` | `{"pin"}` → status sent |
+| Citizen | `POST /api/integrity/{code}/messages` | `{"pin","text"}` → anonymous reply to investigators (only after the case is sent) |
 | Officer | `POST /api/tickets/{id}/deadline` | `{deadline, reason}`: set a new repair date (reason required, max 90 days, shown to citizens, audit-logged) |
 | Staff | `POST /api/auth/login` · `GET /api/auth/me` · `POST /api/auth/logout` | Sign in; send `Authorization: Bearer <token>` on staff calls |
 | Admin | `GET /api/admin/audit` | Audit log: who signed in, fixed, corrected, or opened which case |
 | Investigator | `GET /api/admin/integrity` | Own agency's cases (summaries only) |
 | Investigator | `GET /api/admin/integrity/{code}` | Full case. **Logged** in the audit log |
+| Investigator | `POST /api/admin/integrity/{code}/status` | `{"status","note"}`: received / investigating / closed_action / closed_insufficient / referred. Reporter sees it; audit-logged |
+| Investigator | `POST /api/admin/integrity/{code}/messages` | `{"text"}` → question to the anonymous reporter |
 | Investigator | `GET /api/admin/integrity-patterns` | Drug hotspots (reports within 300 m) / badge numbers in several complaints |
 
 ### Calling the API from JavaScript

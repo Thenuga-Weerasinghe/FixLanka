@@ -216,24 +216,52 @@ SAMPLE_INTEGRITY = [
 ]
 
 
+# Investigator follow-up on some samples, so tracking and the anonymous mailbox have something to show.
+# index in SAMPLE_INTEGRITY -> (investigation status, public note, [(sender, text, hours after creation)])
+SAMPLE_FOLLOW_UP = {
+    0: ("investigating", "Shared with the area's narcotics unit.",
+        [("investigator", "Thank you. Does the scooter also come on weekends?", 30),
+         ("reporter", "Yes, mostly on Saturday evenings after 7.", 40)]),
+    3: ("received", "", []),
+    4: ("investigating", "Officer identified from the badge number. Inquiry started.",
+        [("investigator", "Do you remember roughly what time this happened?", 50)]),
+}
+# One sample anyone can open from "Track an existing case" (also written in the README for judges).
+DEMO_TRACK_CODE, DEMO_TRACK_PIN = "IC-DEMO1954", "246810"
+
+
 def seed_sample_integrity(db: Session, center: Office) -> int:
-    from .integrity import _approx, _badge_key, _hash
+    from ..models import IntegrityMessage
+    from .integrity import INVESTIGATION, _approx, _badge_key, _hash
     now = datetime.now(timezone.utc)
-    for body, dlat, dlng, age, status, msg, facts in SAMPLE_INTEGRITY:
+    have_demo = db.query(IntegrityCase).filter(IntegrityCase.code == DEMO_TRACK_CODE).first() is not None
+    for i, (body, dlat, dlng, age, status, msg, facts) in enumerate(SAMPLE_INTEGRITY):
         salt = secrets.token_hex(8)
-        code = "IC-" + secrets.token_hex(4).upper()
+        demo = i == 4 and not have_demo
+        code = DEMO_TRACK_CODE if demo else "IC-" + secrets.token_hex(4).upper()
+        pin = DEMO_TRACK_PIN if demo else secrets.token_hex(6)
         created = now - timedelta(days=age)
-        db.add(IntegrityCase(code=code, pin_salt=salt, pin_hash=_hash(salt, secrets.token_hex(6)), status=status,
-                             body=body, badge_key=_badge_key(facts.get("badge_number", "")),
-                             conversation=[{"role": "citizen", "text": msg}], facts=facts | {"sample": True},
-                             lat=_approx(center.center_lat + dlat), lng=_approx(center.center_lng + dlng),
-                             created_at=created, updated_at=created))
+        c = IntegrityCase(code=code, pin_salt=salt, pin_hash=_hash(salt, pin), status=status,
+                          body=body, badge_key=_badge_key(facts.get("badge_number", "")),
+                          conversation=[{"role": "citizen", "text": msg}], facts=facts | {"sample": True},
+                          lat=_approx(center.center_lat + dlat), lng=_approx(center.center_lng + dlng),
+                          created_at=created, updated_at=created)
+        db.add(c)
+        if i in SAMPLE_FOLLOW_UP:
+            inv, note, msgs = SAMPLE_FOLLOW_UP[i]
+            c.investigation, c.public_note = inv, note or None
+            db.flush()
+            db.add(IntegrityMessage(case_id=c.id, sender="system", text=INVESTIGATION[inv] + (f": {note}" if note else ""),
+                                    created_at=created + timedelta(hours=20)))
+            for sender, text, hours in msgs:
+                db.add(IntegrityMessage(case_id=c.id, sender=sender, text=text, created_at=created + timedelta(hours=hours)))
     db.commit()
     return len(SAMPLE_INTEGRITY)
 
 
 def reset_all(db: Session) -> None:
     """Delete every ticket, report, event, notification, subscription and Integrity case. Offices stay."""
-    for model in (Notification, Subscription, TicketEvent, Report, Ticket, IntegrityCase):
+    from ..models import IntegrityMessage
+    for model in (Notification, Subscription, TicketEvent, Report, Ticket, IntegrityMessage, IntegrityCase):
         db.query(model).delete()
     db.commit()
