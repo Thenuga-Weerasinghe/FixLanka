@@ -172,7 +172,7 @@ export default function Investigator() {
                     <div className="chat">
                       {c.conversation.slice(0, 6).map((m, i) => <div key={i} className={`bubble ${m.role}`}>{m.text}</div>)}
                     </div>
-                    {c.letter && <p className="small">📄 <strong>{c.letter.subject}</strong></p>}
+                    {c.letter && <p className="small">📄 <strong>{c.letter.subject}</strong>{c.letter.delivered && <span className="pill s-fixed" style={{ marginLeft: 8 }}><i />received via FixLanka, sender unknown</span>}</p>}
                   </div>
                 )}
               </li>

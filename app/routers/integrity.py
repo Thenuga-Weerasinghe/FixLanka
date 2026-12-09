@@ -69,9 +69,16 @@ async def finalize(code: str, body: PinBody, db: Session = Depends(get_db)):
     return await integrity.finalize(db, integrity.get_case(db, code, body.pin))
 
 
+@router.post("/integrity/{code}/submit")
+def submit(code: str, body: PinBody, db: Session = Depends(get_db)):
+    """Send the prepared report anonymously through FixLanka: the agency receives it from FixLanka, never
+    from the citizen's own email or phone. It appears at once in the investigators' inbox."""
+    return integrity.submit_anonymously(db, integrity.get_case(db, code, body.pin))
+
+
 @router.post("/integrity/{code}/mark-sent")
 def mark_sent(code: str, body: PinBody, db: Session = Depends(get_db)):
-    """The citizen confirms they sent it (by email, hotline or post)."""
+    """The citizen confirms they sent it themselves (by post, hotline or their own email)."""
     return integrity.mark_sent(db, integrity.get_case(db, code, body.pin))
 
 

@@ -74,3 +74,12 @@ def test_someone_wanting_to_quit_gets_help_not_a_case():
     r = client.post("/api/integrity/start", data={"text": "My son is addicted to ice, how can I help him stop using"}).json()
     assert r["status"] == "help" and r["help"]["hotline"] == "1927"
     assert "case_code" not in r
+
+
+def test_send_anonymously_through_app():
+    r = client.post("/api/integrity/start", data={"text": "Police officer badge 7788 asked Rs 3000 bribe at the main road junction yesterday"}).json()
+    code, pin = r["case_code"], r["pin"]
+    assert client.post(f"/api/integrity/{code}/submit", json={"pin": pin}).status_code == 409  # not prepared yet
+    client.post(f"/api/integrity/{code}/finalize", json={"pin": pin})
+    sent = client.post(f"/api/integrity/{code}/submit", json={"pin": pin}).json()
+    assert sent["status"] == "sent" and sent["letter"]["delivered"]["via"] == "FixLanka anonymous channel"

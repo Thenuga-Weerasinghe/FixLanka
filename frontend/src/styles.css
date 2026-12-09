@@ -686,3 +686,11 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: t
 .role-go { margin-top: auto; padding-top: 10px; display: inline-flex; align-items: center; gap: 6px; color: var(--rc); font-weight: 800; }
 @media (max-width: 1100px) { .role-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .role-grid { grid-template-columns: 1fr; } .case-row { grid-template-columns: 40px 1fr; } .case-row .pill { grid-column: 2; justify-self: start; } }
+.btn-sub { display: block; width: 100%; font-size: 0.74rem; font-weight: 600; opacity: .85; }
+.btn.violet.big { flex-wrap: wrap; }
+.sent-anon { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 20px; background: linear-gradient(90deg, rgba(45, 212, 167, .16), rgba(45, 212, 167, .04));
+  border: 1px solid rgba(45, 212, 167, .45); animation: pop .45s cubic-bezier(.2, 1.4, .4, 1); }
+.sent-anon p { color: #c7cfdc; font-size: 0.86rem; margin-top: 2px; }
+.sent-ic { width: 50px; height: 50px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #04241b; box-shadow: 0 0 30px rgba(45, 212, 167, .55); }
+.ways { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.ways li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.84rem; color: #c7cfdc; }

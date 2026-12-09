@@ -183,6 +183,21 @@ async def finalize(db: Session, c: IntegrityCase) -> dict:
     return case_json(db, c)
 
 
+def submit_anonymously(db: Session, c: IntegrityCase) -> dict:
+    """Deliver the report through FixLanka's own channel, so the agency never sees the citizen's email
+    or phone. In this build it lands in the investigators' inbox (#/investigator); in production the
+    server would also forward it from FixLanka's own address / the agency's API. Nothing about the
+    sender is stored: no IP, no device, no account."""
+    if c.status not in ("prepared", "sent"):
+        raise HTTPException(409, "Prepare the complaint first.")
+    from datetime import datetime, timezone
+    c.letter = {**(c.letter or {}), "delivered": {"via": "FixLanka anonymous channel",
+                                                   "at": iso(datetime.now(timezone.utc))}}
+    c.status = "sent"
+    db.commit()
+    return case_json(db, c)
+
+
 def mark_sent(db: Session, c: IntegrityCase) -> dict:
     if c.status != "prepared":
         raise HTTPException(409, "Prepare the complaint first.")

@@ -166,6 +166,11 @@ const T = {
   helpBody: { en: "The National Dangerous Drugs Control Board helps people stop using drugs: counselling, treatment and rehabilitation, for the person and their family. Calling does not report anyone to the police.", si: "ජාතික අන්තරායකර ඖෂධ පාලන මණ්ඩලය මත්ද්‍රව්‍ය භාවිතය නැවැත්වීමට උදව් කරයි: උපදේශනය, ප්‍රතිකාර සහ පුනරුත්ථාපනය, පුද්ගලයාට සහ පවුලට. ඇමතීමෙන් කිසිවෙකු පොලිසියට වාර්තා නොවේ.", ta: "தேசிய அபாயகர ஔடதங்கள் கட்டுப்பாட்டுச் சபை போதையை நிறுத்த உதவுகிறது: ஆலோசனை, சிகிச்சை, புனர்வாழ்வு, நபருக்கும் குடும்பத்துக்கும். அழைப்பதால் யாரும் பொலிஸுக்கு அறிவிக்கப்படமாட்டார்கள்." },
   helpCall: { en: "Call 1927", si: "1927 අමතන්න", ta: "1927 அழைக்கவும்" },
   dangerNow: { en: "Someone in danger right now? Call 119.", si: "යමෙකු දැන් අනතුරේද? 119 අමතන්න.", ta: "யாராவது இப்போது ஆபத்தில் உள்ளாரா? 119 அழைக்கவும்." },
+  sendAnon: { en: "Send anonymously through FixLanka", si: "FixLanka හරහා නිර්නාමිකව යවන්න", ta: "FixLanka மூலம் அநாமதேயமாக அனுப்பு" },
+  sendAnonSub: { en: "They get it from FixLanka, never from your email or phone.", si: "ඔවුන්ට එය ලැබෙන්නේ FixLanka වෙතින්, කිසිදා ඔබේ ඊමේල් හෝ දුරකථනයෙන් නොවේ.", ta: "அவர்களுக்கு இது FixLanka-விடமிருந்து கிடைக்கும், உங்கள் மின்னஞ்சல் அல்லது தொலைபேசியிலிருந்து அல்ல." },
+  sentAnon: { en: "Sent anonymously", si: "නිර්නාමිකව යවන ලදී", ta: "அநாமதேயமாக அனுப்பப்பட்டது" },
+  sentAnonSub: { en: "Investigators see only the case code. Check back with your code + PIN for updates.", si: "විමර්ශකයින්ට පෙනෙන්නේ නඩු කේතය පමණි. යාවත්කාලීන කිරීම් සඳහා කේතය + PIN සමඟ නැවත බලන්න.", ta: "விசாரணையாளர்கள் வழக்குக் குறியீட்டை மட்டுமே பார்ப்பார்கள். புதுப்பிப்புகளுக்கு குறியீடு + PIN உடன் மீண்டும் பாருங்கள்." },
+  otherWays: { en: "Other ways to send it yourself", si: "ඔබම යැවීමට වෙනත් ක්‍රම", ta: "நீங்களே அனுப்ப வேறு வழிகள்" },
   quickExit: { en: "Quick exit", si: "ඉක්මනින් ඉවත් වන්න", ta: "விரைவாக வெளியேறு" },
   staffPortal: { en: "Staff portal", si: "කාර්ය මණ්ඩල ද්වාරය", ta: "ஊழியர் நுழைவாயில்" },
   intIntro: {

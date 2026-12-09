@@ -104,6 +104,7 @@ export default function Integrity() {
   }
 
   const finalize = async () => { const r = await run(() => api.integrityFinalize(kase.case_code, pin)); if (r) setKase(r); };
+  const submitAnon = async () => { const r = await run(() => api.integritySubmit(kase.case_code, pin)); if (r) setKase(r); };
   const markSent = async () => { const r = await run(() => api.integritySent(kase.case_code, pin)); if (r) setKase(r); };
   const openCase = async () => {
     const r = await run(() => api.integrityView(track.code.trim(), track.pin.trim()));
@@ -260,12 +261,29 @@ export default function Integrity() {
             <p><strong>Subject:</strong> {letter.subject}</p>
             <pre className="letter-body" lang={letterLang}>{letterLang === "si" ? letter.body_si : letter.body_en}</pre>
           </section>
-          <div className="row gap wrap no-print">
-            {mailto && <a className="btn primary" href={mailto}>✉️ {t("intEmail")}</a>}
-            <button className="btn ghost" onClick={() => window.print()}>🖨️ {t("intPrint")}</button>
-            <a className="btn ghost" href={`tel:${kase.hotline}`}>📞 {t("intCall")} {kase.hotline}</a>
-            {kase.status === "prepared" && <button className="btn ghost" onClick={markSent}>✅ {t("intSent")}</button>}
-          </div>
+          {letter.delivered ? (
+            <div className="sent-anon no-print">
+              <span className="sent-ic"><Icon name="check" size={26} stroke={3} /></span>
+              <div><strong>{t("sentAnon")} → {letter.to}</strong><p>{t("sentAnonSub")}</p></div>
+            </div>
+          ) : (
+            <button className="btn violet big wide no-print" onClick={submitAnon} disabled={busy}>
+              <Icon name="lock" size={18} /> {t("sendAnon")}
+              <small className="btn-sub">{t("sendAnonSub")}</small>
+            </button>
+          )}
+          <details className="panel no-print">
+            <summary>{t("otherWays")}</summary>
+            <ul className="ways">
+              <li><button className="btn ghost sm" onClick={() => window.print()}>🖨️ {t("intPrint")}</button>
+                <span>✅ Anonymous if you post it with no return address.</span></li>
+              <li><a className="btn ghost sm" href={`tel:${kase.hotline}`}>📞 {t("intCall")} {kase.hotline}</a>
+                <span>⚠️ They may see your phone number. Hide caller ID or use a public phone.</span></li>
+              {mailto && <li><a className="btn ghost sm" href={mailto}>✉️ {t("intEmail")}</a>
+                <span>❌ Not anonymous: it's sent from your own email address.</span></li>}
+            </ul>
+            {kase.status === "prepared" && <button className="btn ghost sm" onClick={markSent}>✅ {t("intSent")}</button>}
+          </details>
           <ErrorBox error={error} />
         </>
       )}

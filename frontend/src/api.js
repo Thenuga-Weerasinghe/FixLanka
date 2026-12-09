@@ -80,6 +80,7 @@ export const api = {
   },
   integrityView: (code, pin) => request(`/api/integrity/${code}/view`, { method: "POST", json: { pin } }),
   integrityFinalize: (code, pin) => request(`/api/integrity/${code}/finalize`, { method: "POST", json: { pin } }),
+  integritySubmit: (code, pin) => request(`/api/integrity/${code}/submit`, { method: "POST", json: { pin } }),
   integritySent: (code, pin) => request(`/api/integrity/${code}/mark-sent`, { method: "POST", json: { pin } }),
   // officer
   offices: () => request("/api/offices"),
