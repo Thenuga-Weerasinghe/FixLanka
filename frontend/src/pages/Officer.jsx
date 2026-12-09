@@ -157,6 +157,7 @@ function TicketWork({ code, offices, onChange }) {
   const [edit, setEdit] = useState(null);
   const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
 
+  const [dl, setDl] = useState(null);
   const load = () => api.ticket(code).then((x) => { setT(x); setEdit({ category: x.category, road_type: x.road_type, severity: x.severity, office_id: x.office?.id }); }).catch(setError);
   useEffect(() => { load(); }, [code]); // eslint-disable-line
 
@@ -213,10 +214,37 @@ function TicketWork({ code, offices, onChange }) {
         <dl className="ai-facts">
           <div><dt>Severity</dt><dd><Severity value={t.severity} /> {t.severity}/5</dd></div>
           <div><dt>Reports</dt><dd>👥 {t.report_count}</dd></div>
-          <div><dt>Deadline</dt><dd className={t.overdue && t.status !== "fixed" ? "bad-text" : ""}>{fmtDate(t.deadline)}</dd></div>
+          <div><dt>Deadline {t.deadline_changes > 0 && <span className="muted">· changed {t.deadline_changes}×</span>}</dt>
+            <dd className={t.overdue && t.status !== "fixed" ? "bad-text" : ""}>
+              {fmtDate(t.deadline)}
+              {t.status !== "fixed" && <button className="link" onClick={() => setDl(dl ? null : { date: t.deadline.slice(0, 10), reason: "" })}>{dl ? "Cancel" : "Change"}</button>}
+            </dd></div>
           <div><dt>Location</dt><dd><a target="_blank" rel="noreferrer" href={`https://www.google.com/maps?q=${t.lat},${t.lng}`}>Open in Maps ↗</a></dd></div>
         </dl>
       </div>
+
+      {dl && (
+        <section className="deadline-box">
+          <h3>📅 Set the repair deadline</h3>
+          <p className="hint">The AI suggested a deadline from the severity. You know the real situation: set the date you can commit to.
+            Citizens will see the new date and your reason on the timeline, and it goes into the audit log.</p>
+          <div className="form-grid">
+            <label>New deadline<input type="date" value={dl.date} min={new Date(Date.now() + 864e5).toISOString().slice(0, 10)}
+              onChange={(e) => setDl({ ...dl, date: e.target.value })} /></label>
+            <label>Reason (shown to citizens)<input value={dl.reason} placeholder="e.g. Waiting for asphalt delivery"
+              onChange={(e) => setDl({ ...dl, reason: e.target.value })} /></label>
+          </div>
+          <div className="chips-row">
+            {[["+3 days", 3], ["+1 week", 7], ["+2 weeks", 14]].map(([l, d]) => (
+              <button key={l} className="chip" onClick={() => setDl({ ...dl, date: new Date(Date.parse(t.deadline) + d * 864e5).toISOString().slice(0, 10) })}>{l}</button>
+            ))}
+          </div>
+          <button className="btn primary" disabled={busy || dl.reason.trim().length < 5}
+            onClick={async () => { const r = await run(() => api.setDeadline(t.id, `${dl.date}T17:00:00+05:30`, dl.reason)); if (r) setDl(null); }}>
+            Save new deadline
+          </button>
+        </section>
+      )}
 
       <ErrorBox error={error} />
 

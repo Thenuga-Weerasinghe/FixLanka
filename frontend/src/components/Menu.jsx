@@ -60,7 +60,7 @@ export function Drawer({ open, onClose, staff }) {
           {link("#/integrity", "shield", t("safeReport"))}
           {link("#/city", "chart", t("transparency"))}
           {link("#/about", "info", t("howItWorks"))}
-          {link("#/staff", "lock", t("staffPortal"))}
+          {staff && link("#/staff", "lock", t("staffPortal"))}
         </nav>
 
         <h4><Icon name="gear" size={14} /> {t("settings")}</h4>
@@ -108,7 +108,6 @@ export function MenuBar({ route }) {
       {item("city", t("transparency"))}
       {item("integrity", t("safeReport"))}
       {item("about", t("howItWorks"))}
-      {item("staff", t("staffPortal"))}
     </nav>
   );
 }

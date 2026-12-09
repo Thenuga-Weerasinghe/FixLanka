@@ -68,7 +68,7 @@ export default function Ticket({ code }) {
           <div><dt>{t("aiSeverity")}</dt><dd><Severity value={ticket.severity} /> {ticket.severity}/5</dd></div>
           <div><dt>{t("office")}</dt><dd>🏢 {ticket.office?.name}</dd></div>
           <div><dt>{t("peopleReported")}</dt><dd>👥 {ticket.report_count}</dd></div>
-          <div><dt>{ticket.status === "fixed" ? t("fixedOn") : t("deadline")}</dt><dd>⏱️ {fmtDate(ticket.status === "fixed" ? ticket.fixed_at : ticket.deadline)}</dd></div>
+          <div><dt>{ticket.status === "fixed" ? t("fixedOn") : t("deadline")}</dt><dd>⏱️ {fmtDate(ticket.status === "fixed" ? ticket.fixed_at : ticket.deadline)}{ticket.status !== "fixed" && ticket.deadline_changes > 0 && <span className="pill warn">changed {ticket.deadline_changes}×</span>}</dd></div>
         </dl>
       </section>
 

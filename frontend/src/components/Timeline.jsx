@@ -3,13 +3,14 @@ import { fmtDate } from "./bits.jsx";
 
 const ICON = {
   created: "📝", assigned: "🏢", merged: "🔗", metoo: "🙋", in_progress: "🛠️", fix_submitted: "📸",
-  fix_rejected: "❌", verified: "✅", reopened: "↩️", escalated: "📨", ai_override: "✏️",
+  fix_rejected: "❌", verified: "✅", reopened: "↩️", escalated: "📨", ai_override: "✏️", deadline_changed: "📅",
 };
 const LABEL = {
   created: "Reported", assigned: "Sent to office", merged: "Duplicate report merged", metoo: "Someone else saw it too",
   in_progress: "Work started", fix_submitted: "Officer uploaded a fix photo", fix_rejected: "AI rejected the fix",
   verified: "AI verified the fix", reopened: "Reopened by a citizen", escalated: "Escalated to the supervisor",
   ai_override: "Officer corrected the AI",
+  deadline_changed: "Deadline changed by the office",
 };
 
 export default function Timeline({ events }) {

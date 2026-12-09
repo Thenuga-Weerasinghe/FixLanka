@@ -59,7 +59,8 @@ class Ticket(Base):
     report_count: Mapped[int] = mapped_column(Integer, default=1)
     ai_confidence: Mapped[float] = mapped_column(Float, default=0.0)
     office_id: Mapped[int | None] = mapped_column(ForeignKey("offices.id"), nullable=True)
-    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # AI suggests it; the officer can change it
+    deadline_changes: Mapped[int | None] = mapped_column(Integer, nullable=True, default=0)
     escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     fixed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)

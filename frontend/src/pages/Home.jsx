@@ -107,7 +107,7 @@ export default function Home() {
       </div>
 
       <p className="staff-links">
-        <a href="#/city">📊 {t("transparency")}</a> · <a href="#/staff">🔐 {t("staffPortal")}</a>
+        <a href="#/city">📊 {t("transparency")}</a>
       </p>
     </div>
   );

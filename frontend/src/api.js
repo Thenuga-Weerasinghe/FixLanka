@@ -118,6 +118,7 @@ export const api = {
     f.append("note", note || "");
     return request(`/api/tickets/${id}/fix`, { method: "POST", form: f });
   },
+  setDeadline: (id, deadline, reason) => request(`/api/tickets/${id}/deadline`, { method: "POST", json: { deadline, reason } }),
   override: (id, body) => request(`/api/tickets/${id}`, { method: "PATCH", json: body }),
   // admin
   runEscalations: (useAgent) => request(`/api/admin/escalations/run?use_agent=${useAgent}`, { method: "POST" }),

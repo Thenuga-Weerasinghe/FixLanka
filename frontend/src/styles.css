@@ -1135,3 +1135,10 @@ td { border-color: var(--line); }
 :root[data-theme="dark"] .skeleton { background: linear-gradient(90deg, #221c16, #2b241d, #221c16); background-size: 200% 100%; }
 :root[data-theme="dark"] .case-box::before { background: #dc2626; }
 .drawer > * { flex-shrink: 0; }
+.judges-note { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px dashed var(--line-2); border-radius: 10px; color: var(--muted); font-size: .85rem; }
+.judges-note svg { flex: none; margin-top: 3px; }
+.deadline-box { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--t-clay); }
+.deadline-box h3 { font-family: var(--serif); font-weight: 500; }
+.chips-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.chips-row .chip { cursor: pointer; }
+.ai-facts dd .link { margin-left: 8px; font-size: .8rem; }

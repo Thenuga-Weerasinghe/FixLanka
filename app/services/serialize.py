@@ -62,6 +62,7 @@ def ticket_json(t: Ticket, with_events: bool = False) -> dict:
         "before_photo_url": photo_url(t.before_photo),
         "after_photo_url": photo_url(t.after_photo),
         "deadline": iso(t.deadline),
+        "deadline_changes": t.deadline_changes or 0,
         "overdue": t.status != "fixed" and deadline < datetime.now(timezone.utc),
         "escalated": t.escalated_at is not None,
         "created_at": iso(t.created_at),

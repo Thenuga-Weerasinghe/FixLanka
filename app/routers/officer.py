@@ -15,7 +15,10 @@ from ..models import Office, StaffUser, Ticket, TicketEvent, TicketStatus
 from ..services import auth
 from ..services import demo, escalation, pipeline
 from ..services.routing import deadline_for
+from ..services.notify import notify_ticket
 from ..services.serialize import ticket_json
+
+MAX_DEADLINE_DAYS = 90
 
 router = APIRouter(prefix="/api", tags=["officer"])
 
@@ -116,6 +119,45 @@ def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db),
 
 # ---------------------------------------------------------------- admin / supervisor
 
+class DeadlineBody(BaseModel):
+    deadline: datetime
+    reason: str
+
+
+@router.post("/tickets/{ticket_id}/deadline", tags=["officer"])
+def set_deadline(ticket_id: int, body: DeadlineBody, db: Session = Depends(get_db),
+                 user: StaffUser = Depends(auth.require("officer", "admin"))):
+    """The officer sets the repair deadline (the AI only suggests one from severity).
+    A reason is required, the change is shown on the public timeline, the reporters are told,
+    and it is written to the audit log, so deadlines can't be pushed back quietly."""
+    t = _ticket(db, ticket_id)
+    auth.check_ticket(user, t)
+    if t.status == TicketStatus.FIXED:
+        raise HTTPException(409, "This ticket is already fixed.")
+    reason = (body.reason or "").strip()
+    if len(reason) < 5:
+        raise HTTPException(422, "Give a short reason (at least 5 characters). Citizens will see it.")
+    now = datetime.now(timezone.utc)
+    # Store in UTC (SQLite keeps no time zone): 5 pm Colombo time must not become 5 pm UTC.
+    new = (body.deadline if body.deadline.tzinfo else body.deadline.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
+    created = escalation._aware(t.created_at)
+    if new <= now + timedelta(hours=1):
+        raise HTTPException(422, "The new deadline must be at least an hour from now.")
+    if new > created + timedelta(days=MAX_DEADLINE_DAYS):
+        raise HTTPException(422, f"A deadline can be at most {MAX_DEADLINE_DAYS} days after the report.")
+    old = escalation._aware(t.deadline)
+    t.deadline = new
+    t.deadline_changes = (t.deadline_changes or 0) + 1
+    later = new > old
+    note = f"{'Extended' if later else 'Brought forward'}: {old:%d %b} → {new:%d %b %Y}. Reason: {reason}"
+    db.add(TicketEvent(ticket=t, type="deadline_changed", actor=user.display_name, note=note))
+    auth.audit(db, user, "changed deadline", t.code, note)
+    notify_ticket(db, t, f"New repair date for {t.code}",
+                  f"The office set a new deadline: {new:%d %b %Y}. Reason: {reason}")
+    db.commit()
+    return ticket_json(t, with_events=True)
+
+
 @router.post("/admin/escalations/run", tags=["admin"])
 async def run_escalations(use_agent: bool = False, db: Session = Depends(get_db),
                           user: StaffUser = Depends(auth.require("admin"))):
@@ -168,6 +210,7 @@ def scoreboard(db: Session = Depends(get_db)):
         rows.append({"office": o.name, "total": len(ts), "fixed": len(fixed),
                      "open": len(ts) - len(fixed),
                      "escalated": sum(1 for t in ts if t.escalated_at),
+                     "deadline_changes": sum(t.deadline_changes or 0 for t in ts),
                      "fix_rate": round(len(fixed) / len(ts), 2) if ts else None,
                      "avg_days_to_fix": round(sum(days) / len(days), 1) if days else None})
     return sorted(rows, key=lambda r: (-(r["fix_rate"] or 0), r["avg_days_to_fix"] or 1e9))

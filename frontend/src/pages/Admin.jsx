@@ -90,7 +90,7 @@ export default function Admin({ publicView = false }) {
               <li key={r.office}>
                 <span className="medal">{r.fix_rate != null ? MEDAL[i] || `#${i + 1}` : "–"}</span>
                 <div className="lead-main">
-                  <div><strong>{r.office}</strong><div className="muted xs">{r.total} tickets · {r.escalated} escalated</div></div>
+                  <div><strong>{r.office}</strong><div className="muted xs">{r.total} tickets · {r.escalated} escalated{r.deadline_changes ? ` · ${r.deadline_changes} deadline change${r.deadline_changes > 1 ? "s" : ""}` : ""}</div></div>
                   <div className="lead-bar"><span style={{ width: `${Math.round((r.fix_rate || 0) * 100)}%` }} /></div>
                 </div>
                 <div className="lead-stats">

@@ -71,6 +71,15 @@ export default function About() {
         <p className="muted">Google Gemini (understanding photos, voice and text in 3 languages; verifying fixes) · Google ADK (escalation agent) · FastAPI · React · OpenStreetMap.</p>
         <p className="hint">Built for DevFest Sri Lanka 2026 · AI Kasthiram · Track 1: Government Digitalisation.</p>
       </section>
+
+      <section className="judges-note">
+        <Icon name="lock" size={16} />
+        <p>
+          <strong>For judges:</strong> the staff side (officers, admin, investigators) is a separate site that citizens never see.
+          In this demo it's at <a href="#/staff">/#/staff</a>, with one-click demo accounts. In production it would be its own
+          address with government sign-in, and the demo accounts are switched off.
+        </p>
+      </section>
     </div>
   );
 }

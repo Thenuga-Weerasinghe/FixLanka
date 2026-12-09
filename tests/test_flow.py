@@ -188,3 +188,20 @@ def test_new_departments_route_correctly():
         assert r["ticket"]["office"]["type"] == office_type, (text, r["ticket"]["office"])
     accounts = {a["username"] for a in client.get("/api/auth/demo-accounts").json()["accounts"]}
     assert {"moh", "leco", "ceb", "irrigation", "cea", "dmc", "railways", "traffic"} <= accounts
+
+
+def test_officer_sets_deadline_with_reason():
+    from datetime import datetime, timedelta, timezone
+    t = client.post("/api/reports", data={"lat": LAT + 0.02, "lng": LNG, "text": "Garbage dumped near the temple"}).json()["ticket"]
+    officer = login("council") if t["office"]["type"] == "local_council" else ADMIN
+    new = (datetime.now(timezone.utc) + timedelta(days=10)).isoformat()
+    assert client.post(f"/api/tickets/{t['id']}/deadline", json={"deadline": new, "reason": ""}, headers=officer).status_code == 422
+    too_far = (datetime.now(timezone.utc) + timedelta(days=200)).isoformat()
+    assert client.post(f"/api/tickets/{t['id']}/deadline", json={"deadline": too_far, "reason": "Need a contractor"}, headers=officer).status_code == 422
+    r = client.post(f"/api/tickets/{t['id']}/deadline", json={"deadline": new, "reason": "Waiting for the garbage truck repair"}, headers=officer)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["deadline_changes"] == 1
+    assert any(e["type"] == "deadline_changed" and "garbage truck" in e["note"] for e in body["timeline"])
+    rda = login("rda")
+    assert client.post(f"/api/tickets/{t['id']}/deadline", json={"deadline": new, "reason": "Not my office"}, headers=rda).status_code == 403

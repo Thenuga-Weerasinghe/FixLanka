@@ -30,6 +30,7 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 | 🕶️ | Privacy | Faces and number plates blurred, GPS/EXIF stripped, no account needed |
 | ✅ | AI fix verification | Before vs after photo + location check: VERIFIED, NOT FIXED or WRONG PLACE |
 | 🔔 | Notifications | Reporters, followers and nearby people are told when it's really fixed |
+| 📅 | Officer sets the deadline | The AI suggests one from severity; the officer can change it with a reason that citizens see on the timeline, reporters are notified, and the change is audit-logged and counted on the leaderboard |
 | ⏰ | Escalation | Overdue tickets get a formal letter (English + Sinhala), optionally via a **Google ADK** agent |
 | 📊 | Transparency | Public dashboard: fix times, fake fixes caught, which office fixes fastest |
 | 🛡️ | Safe reports | Anonymous bribery / misconduct complaints → AI interview → letter for CIABOC (1954) or the Police Commission (1960) |
@@ -54,7 +55,8 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 
 ## Who sees what (staff login)
 
-Citizens never log in. Staff sign in at **`/#/staff`** (also linked at the bottom of Home).
+Citizens never log in, and the citizen app doesn't link to the staff side. Staff open **`/#/staff`** directly
+(judges: there's a note on the "How FixLanka works" page).
 The server checks the role on every request, not just the screen.
 
 | Account | Role | Can see |
@@ -203,6 +205,7 @@ mock rules instead of crashing.
 | Citizen | `POST /api/integrity/{code}/view` | `{"pin"}` → track the case |
 | Citizen | `POST /api/integrity/{code}/finalize` | `{"pin"}` → formal complaint (English + Sinhala) |
 | Citizen | `POST /api/integrity/{code}/mark-sent` | `{"pin"}` → status sent |
+| Officer | `POST /api/tickets/{id}/deadline` | `{deadline, reason}`: set a new repair date (reason required, max 90 days, shown to citizens, audit-logged) |
 | Staff | `POST /api/auth/login` · `GET /api/auth/me` · `POST /api/auth/logout` | Sign in; send `Authorization: Bearer <token>` on staff calls |
 | Admin | `GET /api/admin/audit` | Audit log: who signed in, fixed, corrected, or opened which case |
 | Investigator | `GET /api/admin/integrity` | Own agency's cases (summaries only) |
