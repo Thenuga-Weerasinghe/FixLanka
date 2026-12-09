@@ -8,6 +8,11 @@ from app.services import integrity
 client = TestClient(app)
 
 
+def login(username: str) -> dict:
+    r = client.post("/api/auth/login", json={"username": username, "password": "fixlanka2026"})
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
 @pytest.fixture(autouse=True)
 def _no_rate_limit():
     integrity._recent.clear()  # each test starts with a fresh per-device limit
@@ -38,7 +43,7 @@ def test_integrity_interview_flow():
     r2 = client.post("/api/integrity/start", data={"text": "Officer badge no 45123 took money from me at the "
                                                           "junction road yesterday"}).json()
     client.post(f"/api/integrity/{r2['case_code']}/finalize", json={"pin": r2["pin"]})
-    cases = client.get("/api/admin/integrity").json()
+    cases = client.get("/api/admin/integrity", headers=login("ciaboc")).json()
     assert max(c["same_badge_reports"] for c in cases) >= 2
     assert all("pin" not in c for c in cases)
 
@@ -59,7 +64,7 @@ def test_drug_reports_location_is_blurred_and_form_hotspots():
         assert r["body"] == "pnb" and r["hotline"] == "1997"
         assert r["facts"]["near_school"] is True and r["safety_note"]
         codes.append(r["case_code"])
-    pats = client.get("/api/admin/integrity/patterns").json()
+    pats = client.get("/api/admin/integrity-patterns", headers=login("narcotics")).json()
     spot = next(h for h in pats["hotspots"] if set(codes) <= set(h["case_codes"]))
     assert spot["reports"] >= 3 and spot["level"] == "hotspot" and spot["near_school"]
     # stored point is rounded to ~110 m, never the exact one sent
@@ -83,3 +88,20 @@ def test_send_anonymously_through_app():
     client.post(f"/api/integrity/{code}/finalize", json={"pin": pin})
     sent = client.post(f"/api/integrity/{code}/submit", json={"pin": pin}).json()
     assert sent["status"] == "sent" and sent["letter"]["delivered"]["via"] == "FixLanka anonymous channel"
+
+
+def test_investigators_see_only_their_agency_and_opening_is_logged():
+    drug = client.post("/api/integrity/start", data={"text": "Men selling heroin near the bus stand every night"}).json()
+    assert client.get("/api/admin/integrity").status_code == 401
+    narcotics, ciaboc = login("narcotics"), login("ciaboc")
+    client.post(f"/api/integrity/{drug['case_code']}/finalize", json={"pin": drug["pin"]})
+    mine = [c["case_code"] for c in client.get("/api/admin/integrity", headers=narcotics).json()]
+    theirs = [c["case_code"] for c in client.get("/api/admin/integrity", headers=ciaboc).json()]
+    assert drug["case_code"] in mine and drug["case_code"] not in theirs
+    assert client.get(f"/api/admin/integrity/{drug['case_code']}", headers=ciaboc).status_code == 404
+    assert client.get(f"/api/admin/integrity/{drug['case_code']}", headers=narcotics).json()["conversation"]
+    admin = login("admin")
+    assert client.get("/api/admin/integrity", headers=admin).status_code == 403   # admins can't read cases
+    log = client.get("/api/admin/audit", headers=admin).json()
+    assert any(a["action"] == "opened anonymous case" and a["target"] == drug["case_code"]
+               and a["username"] == "narcotics" for a in log)

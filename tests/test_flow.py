@@ -16,6 +16,15 @@ client = TestClient(app)
 LAT, LNG = 6.9271, 79.8612
 
 
+def login(username: str) -> dict:
+    r = client.post("/api/auth/login", json={"username": username, "password": "fixlanka2026"})
+    assert r.status_code == 200, r.text
+    return {"Authorization": f"Bearer {r.json()['token']}"}
+
+
+ADMIN = login("admin")
+
+
 def img(color, shape=True) -> bytes:
     im = Image.new("RGB", (640, 480), color)
     if shape:
@@ -62,28 +71,28 @@ def test_full_demo_flow():
     client.post("/api/subscriptions", json={"token": "neighbour", "lat": LAT + 0.001, "lng": LNG, "radius_m": 500})
 
     # 5. Officer inbox
-    inbox = client.get(f"/api/offices/{t['office']['id']}/tickets").json()
+    inbox = client.get(f"/api/offices/{t['office']['id']}/tickets", headers=ADMIN).json()
     assert inbox[0]["id"] == t["id"]
-    client.post(f"/api/tickets/{t['id']}/status", json={"status": "in_progress", "officer": "Engineer"})
+    client.post(f"/api/tickets/{t['id']}/status", json={"status": "in_progress"}, headers=ADMIN)
 
     # 6. Overdue -> escalation letter
-    client.post(f"/api/admin/demo/age/{t['id']}")
-    esc = client.post("/api/admin/escalations/run").json()
+    client.post(f"/api/admin/demo/age/{t['id']}", headers=ADMIN)
+    esc = client.post("/api/admin/escalations/run", headers=ADMIN).json()
     assert esc["escalated"] and esc["escalated"][0]["code"] == t["code"]
 
     # 7. Fake fix (same photo) -> rejected
-    fake = client.post(f"/api/tickets/{t['id']}/fix", data={"lat": LAT, "lng": LNG},
+    fake = client.post(f"/api/tickets/{t['id']}/fix", data={"lat": LAT, "lng": LNG}, headers=ADMIN,
                        files={"photo": ("a.jpg", POTHOLE, "image/jpeg")}).json()
     assert fake["verdict"]["verdict"] == "not_fixed"
     assert fake["ticket"]["status"] == "in_progress"
 
     # 8. Photo from the wrong place -> rejected without even asking the AI
-    far = client.post(f"/api/tickets/{t['id']}/fix", data={"lat": LAT + 0.01, "lng": LNG},
+    far = client.post(f"/api/tickets/{t['id']}/fix", data={"lat": LAT + 0.01, "lng": LNG}, headers=ADMIN,
                       files={"photo": ("a.jpg", REPAIRED, "image/jpeg")}).json()
     assert far["verdict"]["verdict"] == "wrong_place"
 
     # 9. Real fix -> verified, everyone notified
-    real = client.post(f"/api/tickets/{t['id']}/fix", data={"lat": LAT, "lng": LNG},
+    real = client.post(f"/api/tickets/{t['id']}/fix", data={"lat": LAT, "lng": LNG}, headers=ADMIN,
                        files={"photo": ("b.jpg", REPAIRED, "image/jpeg")}).json()
     assert real["verdict"]["verdict"] == "fixed" and real["ticket"]["status"] == "fixed"
     assert real["verdict"]["notified"] >= 3
@@ -134,13 +143,30 @@ def test_photo_is_stripped_of_exif():
 
 
 def test_stats_and_sample_data():
-    added = client.post("/api/admin/demo/seed").json()["added"]
+    added = client.post("/api/admin/demo/seed", headers=ADMIN).json()["added"]
     assert added == 12
     s = client.get("/api/stats").json()
     assert s["totals"]["tickets"] >= 12 and s["totals"]["fixed"] >= 5
     assert s["totals"]["fake_fixes_caught"] >= 1 and s["totals"]["avg_fix_hours"]
     assert s["feed"] and s["recent_fixed"] and s["by_category"]
     assert len(client.get("/api/tickets").json()) >= 12
-    assert client.post("/api/admin/demo/reset").status_code == 400
-    assert client.post("/api/admin/demo/reset?confirm=DELETE").json()["ok"]
+    assert client.post("/api/admin/demo/reset", headers=ADMIN).status_code == 400
+    assert client.post("/api/admin/demo/reset?confirm=DELETE", headers=ADMIN).json()["ok"]
     assert client.get("/api/stats").json()["totals"]["tickets"] == 0
+
+
+def test_staff_login_and_office_rules():
+    assert client.post("/api/admin/demo/seed").status_code == 401           # no sign-in
+    bad = client.post("/api/auth/login", json={"username": "admin", "password": "wrong"})
+    assert bad.status_code == 401
+    officer = login("nwsdb")
+    me = client.get("/api/auth/me", headers=officer).json()
+    assert me["role"] == "officer" and me["office"].startswith("NWSDB")
+    assert client.post("/api/admin/demo/seed", headers=officer).status_code == 403   # officers aren't admins
+    offices = {o["type"]: o["id"] for o in client.get("/api/offices").json()}
+    assert client.get(f"/api/offices/{offices['nwsdb']}/tickets", headers=officer).status_code == 200
+    assert client.get(f"/api/offices/{offices['rda']}/tickets", headers=officer).status_code == 403
+    client.post("/api/auth/logout", headers=officer)
+    assert client.get("/api/auth/me", headers=officer).status_code == 401
+    log = client.get("/api/admin/audit", headers=ADMIN).json()
+    assert any(a["action"] == "signed in" and a["username"] == "nwsdb" for a in log)

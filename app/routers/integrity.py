@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from ..ai.gemini import Media
 from ..db import get_db
 from ..models import IntegrityCase
-from ..services import integrity
+from ..models import StaffUser
+from ..services import auth, integrity
 
 router = APIRouter(prefix="/api", tags=["integrity"])
 
@@ -83,16 +84,21 @@ def mark_sent(code: str, body: PinBody, db: Session = Depends(get_db)):
 
 
 @router.get("/admin/integrity", tags=["admin"])
-def investigator_list(db: Session = Depends(get_db)):
-    """Investigator view (demo: no login). Never public. Shows how many separate reports name the
-    same badge number: a pattern to look into, never proof."""
-    cases = db.query(IntegrityCase).filter(IntegrityCase.status.in_(("prepared", "sent", "ready"))) \
-        .order_by(IntegrityCase.id.desc()).all()
-    return [integrity.case_json(db, c, for_investigator=True) for c in cases]
+def investigator_list(db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("investigator"))):
+    """Investigators' inbox: only their own agency's cases (CIABOC: bribery, NPC: police conduct,
+    narcotics: drug reports). Summaries only; opening a case is logged."""
+    return integrity.investigator_list(db, user.agency)
 
 
-@router.get("/admin/integrity/patterns", tags=["admin"])
-def patterns(db: Session = Depends(get_db)):
-    """Investigator view: drug-report hotspots (separate reports within 300 m of each other) and badge
-    numbers named in more than one complaint. Patterns are leads to look into, never proof."""
-    return integrity.hotspots(db)
+@router.get("/admin/integrity/{code}", tags=["admin"])
+def investigator_open(code: str, db: Session = Depends(get_db),
+                      user: StaffUser = Depends(auth.require("investigator"))):
+    """Full case. Writes an audit-log line: who opened which case, when."""
+    return integrity.investigator_open(db, user, code)
+
+
+@router.get("/admin/integrity-patterns", tags=["admin"])
+def patterns(db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("investigator"))):
+    """Drug-report hotspots (narcotics) and badge numbers in several complaints (CIABOC / NPC).
+    Patterns are leads to look into, never proof."""
+    return integrity.hotspots(db, user.agency)

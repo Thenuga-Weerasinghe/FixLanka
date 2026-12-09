@@ -694,3 +694,27 @@ td { padding: 12px 10px; border-bottom: 1px solid var(--line); vertical-align: t
 .sent-ic { width: 50px; height: 50px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--ok); color: #04241b; box-shadow: 0 0 30px rgba(45, 212, 167, .55); }
 .ways { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .ways li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 0.84rem; color: #c7cfdc; }
+
+/* ---------- staff login ---------- */
+.login-wrap { display: grid; grid-template-columns: minmax(320px, 420px) minmax(0, 1fr); gap: 18px; align-items: start; max-width: 1180px; margin: 20px auto; }
+.login-card { gap: 14px; padding: 26px; }
+.login-lock { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; color: #1a1205; background: linear-gradient(135deg, var(--brand-hi), var(--brand-2));
+  box-shadow: 0 14px 34px -10px rgba(255, 122, 24, .8); }
+.demo-group { display: flex; flex-direction: column; gap: 8px; }
+.demo-group h3 { display: flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.demo-acc { --rc: var(--brand); display: flex; flex-direction: column; gap: 2px; text-align: left; padding: 10px 12px; border-radius: 14px; cursor: pointer; font: inherit; color: var(--ink);
+  background: color-mix(in srgb, var(--rc) 8%, transparent); border: 1px solid color-mix(in srgb, var(--rc) 35%, transparent); transition: transform .12s; }
+.demo-acc:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--rc) 16%, transparent); }
+.demo-acc .mono { font-weight: 800; color: var(--rc); }
+.demo-acc small { color: var(--muted); font-size: 0.74rem; }
+.staffnav .who { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 10px; background: var(--surface-2); font-size: 0.82rem; }
+.staffnav .who .link { padding: 0; font-size: 0.8rem; }
+.role-card.locked { opacity: .45; filter: grayscale(.6); cursor: not-allowed; }
+.role-card.locked:hover { transform: none; box-shadow: none; }
+.office-name { font-size: 1.5rem; }
+.audit { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.audit li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px dashed var(--line); font-size: 0.86rem; }
+.audit li.hot b { color: var(--violet); }
+.audit li.hot span:nth-child(3) { color: #d9ccff; font-weight: 700; }
+@media (max-width: 900px) { .login-wrap { grid-template-columns: 1fr; } .staffnav .who b { display: none; } }

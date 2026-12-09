@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     max_photos: int = 3
     max_upload_mb: int = 8
 
+    # --- Staff login ---
+    # Demo accounts are created on first start with this password. Change it, or set
+    # STAFF_DEMO_ACCOUNTS=0 to hide the one-click demo list on the login page.
+    staff_demo_password: str = "fixlanka2026"
+    staff_demo_accounts: bool = True
+    staff_session_hours: int = 12
+
     # --- Notifications (optional) ---
     telegram_bot_token: str = ""
 

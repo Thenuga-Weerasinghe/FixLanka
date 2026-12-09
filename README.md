@@ -50,18 +50,25 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 </p>
 <img src="docs/screenshots/investigator.png" width="700" alt="Investigator: drug hotspots and badge patterns" />
 
-## Who sees what
+## Who sees what (staff login)
 
-| Role | Open | What they do |
+Citizens never log in. Staff sign in at **`/#/staff`** (also linked at the bottom of Home).
+The server checks the role on every request, not just the screen.
+
+| Account | Role | Can see |
 | --- | --- | --- |
-| Citizen | `/#/` | Report problems, follow tickets, Safe reports (bribery, drugs) |
-| **Staff portal** | `/#/staff` | One page linking every staff screen (also linked at the bottom of Home) |
-| Officer | `/#/officer` | Work queue, upload the after photo, AI verdict |
-| Admin | `/#/admin` | KPIs, leaderboard, escalations, demo data |
-| Investigator | `/#/investigator` | Anonymous cases, drug hotspot map, repeat badge numbers |
-| Public | `/#/city` | Transparency dashboard |
+| `council`, `rda`, `prda`, `nwsdb` | Officer | **Only their own office's** tickets: start work, upload the after photo, correct the AI |
+| `admin` | Admin | Dashboards, escalations, demo data, **audit log**. Can't read anonymous cases |
+| `ciaboc` | Investigator | Only bribery complaints + repeat badge numbers |
+| `npc` | Investigator | Only police-conduct complaints |
+| `narcotics` | Investigator | Only drug reports + the hotspot map |
+| (nobody) | Public | `/#/city` transparency dashboard |
 
-The demo has no login; in a real deployment each role signs in and sees only its own office.
+Demo password for all: **`fixlanka2026`** (change with `STAFF_DEMO_PASSWORD` in `.env`; `STAFF_DEMO_ACCOUNTS=0`
+hides the one-click list). 5 wrong passwords lock an account for 15 minutes. Every sign-in, fix, correction
+and **every anonymous case an investigator opens** goes into the audit log (Admin page).
+
+<img src="docs/screenshots/staff-login.png" width="700" alt="Staff login with demo accounts" />
 
 ## How to submit a Safe report (bribery or drugs)
 
@@ -172,8 +179,11 @@ mock rules instead of crashing.
 | Citizen | `POST /api/integrity/{code}/view` | `{"pin"}` → track the case |
 | Citizen | `POST /api/integrity/{code}/finalize` | `{"pin"}` → formal complaint (English + Sinhala) |
 | Citizen | `POST /api/integrity/{code}/mark-sent` | `{"pin"}` → status sent |
-| Admin | `GET /api/admin/integrity` | Investigator view with the same-badge pattern count |
-| Admin | `GET /api/admin/integrity/patterns` | Drug hotspots (reports within 300 m) and badge numbers in several complaints |
+| Staff | `POST /api/auth/login` · `GET /api/auth/me` · `POST /api/auth/logout` | Sign in; send `Authorization: Bearer <token>` on staff calls |
+| Admin | `GET /api/admin/audit` | Audit log: who signed in, fixed, corrected, or opened which case |
+| Investigator | `GET /api/admin/integrity` | Own agency's cases (summaries only) |
+| Investigator | `GET /api/admin/integrity/{code}` | Full case. **Logged** in the audit log |
+| Investigator | `GET /api/admin/integrity-patterns` | Drug hotspots (reports within 300 m) / badge numbers in several complaints |
 
 ### Calling the API from JavaScript
 

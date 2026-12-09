@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { useStaff } from "../staff.js";
 import { api, media } from "../api.js";
 import PhotoWithBox from "../components/PhotoWithBox.jsx";
 import Timeline from "../components/Timeline.jsx";
@@ -15,7 +16,12 @@ const STATUS_LABEL = { open: "Open", in_progress: "In progress", fixed: "Fixed �
 // Officer command center: KPIs, priority queue (list or map), ticket workbench, AI verdict.
 export default function Officer() {
   const [offices, setOffices] = useState([]);
-  const [officeId, setOfficeId] = useState(() => { try { return localStorage.getItem("office_id") || ""; } catch { return ""; } });
+  const me = useStaff();
+  const locked = me?.role === "officer";
+  const [officeId, setOfficeId] = useState(() => {
+    if (me?.role === "officer") return String(me.office_id);
+    try { return localStorage.getItem("office_id") || ""; } catch { return ""; }
+  });
   const [inbox, setInbox] = useState(null);
   const [selected, setSelected] = useState(null);
   const [filter, setFilter] = useState("active");
@@ -52,9 +58,11 @@ export default function Officer() {
       <div className="officer-head">
         <div>
           <span className="eyebrow">Officer command center</span>
-          <select className="office-select" value={officeId} onChange={(e) => setOfficeId(e.target.value)}>
-            {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-          </select>
+          {locked ? <h1 className="office-name">{me.office}</h1> : (
+            <select className="office-select" value={officeId} onChange={(e) => setOfficeId(e.target.value)}>
+              {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+            </select>
+          )}
         </div>
         <div className="kpis wide">
           <div className="kpi brand"><b><CountUp value={k.open} /></b><span>Open</span></div>
@@ -138,6 +146,7 @@ function VerdictModal({ v, before, after, category, onClose }) {
 }
 
 function TicketWork({ code, offices, onChange }) {
+  const me = useStaff();
   const [t, setT] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -214,7 +223,7 @@ function TicketWork({ code, offices, onChange }) {
       {t.status !== "fixed" && (
         <section className="work">
           <div className="row gap wrap">
-            <input value={officer} onChange={(e) => setOfficer(e.target.value)} placeholder="Your name" />
+            <span className="chip">👷 {me?.name}</span>
             {t.status === "open" && <button className="btn ghost" disabled={busy} onClick={() => run(() => api.startWork(t.id, officer))}>🛠️ Start work</button>}
           </div>
           <label className="drop">

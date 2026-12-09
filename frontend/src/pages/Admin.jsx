@@ -13,7 +13,7 @@ export default function Admin({ publicView = false }) {
   const [stats, setStats] = useState(null);
   const [board, setBoard] = useState(null);
   const [tickets, setTickets] = useState([]);
-  const [cases, setCases] = useState(null);
+  const [audit, setAudit] = useState(null);
   const [useAgent, setUseAgent] = useState(false);
   const [esc, setEsc] = useState(null);
   const [busy, setBusy] = useState("");
@@ -25,7 +25,7 @@ export default function Admin({ publicView = false }) {
     api.stats().then(setStats).catch(setError);
     api.scoreboard().then(setBoard).catch(setError);
     api.allTickets().then(setTickets).catch(() => {});
-    if (!publicView) api.integrityCases().then(setCases).catch(setError);
+    if (!publicView) api.auditLog().then(setAudit).catch(setError);
   };
   useEffect(() => { load(); const id = setInterval(load, 10000); return () => clearInterval(id); }, [publicView]); // eslint-disable-line
 
@@ -144,28 +144,23 @@ export default function Admin({ publicView = false }) {
           )}
 
           <section className="panel">
-            <div className="row between wrap gap"><h2><Icon name="shield" size={18} /> Integrity cases <span className="muted xs">(investigators only, never public)</span></h2><a className="btn violet sm" href="#/investigator">Open investigator view →</a></div>
-            <p className="muted">"Same badge" counts separate complaints naming the same badge number: a pattern to look into, not proof.</p>
-            {!cases ? <Spinner /> : cases.length === 0 ? <p className="muted">No complaints yet.</p> : (
-              <div className="table-wrap">
-                <table>
-                  <thead><tr><th>Case</th><th>To</th><th>Kind</th><th>Badge</th><th>Place</th><th>Same badge</th><th>Status</th><th>Contact</th></tr></thead>
-                  <tbody>
-                    {cases.map((c) => (
-                      <tr key={c.case_code}>
-                        <td className="mono">{c.case_code}<br /><span className="muted xs">{fmtDate(c.created_at)}</span></td>
-                        <td>{c.body === "npc" ? "NPC" : "CIABOC"}</td>
-                        <td>{c.facts.kind}</td>
-                        <td className="mono">{c.facts.badge_number || "–"}</td>
-                        <td>{c.facts.place || "–"}</td>
-                        <td>{c.same_badge_reports > 1 ? <span className="pill warn">{c.same_badge_reports} reports</span> : c.same_badge_reports}</td>
-                        <td>{c.status}{c.urgent && " ⏰"}</td>
-                        <td>{c.contact || (c.anonymity === "anonymous" ? "anonymous" : "–")}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <div className="row between wrap gap">
+              <h2>📜 Audit log <span className="muted xs">(who did what)</span></h2>
+              <button className="btn ghost sm" onClick={() => api.auditLog().then(setAudit)}>Refresh</button>
+            </div>
+            <p className="muted small">Every sign-in, fix and correction, and every time an investigator opens an anonymous case. Admins can't read the cases themselves; only the right agency's investigators can.</p>
+            {!audit ? <Spinner /> : audit.length === 0 ? <p className="muted">Nothing yet.</p> : (
+              <ul className="audit">
+                {audit.slice(0, 40).map((a, i) => (
+                  <li key={i} className={a.action === "opened anonymous case" ? "hot" : ""}>
+                    <span className="mono muted xs">{fmtDate(a.at)}</span>
+                    <b className="mono">{a.username}</b>
+                    <span>{a.action}</span>
+                    {a.target && <span className="mono chip xs">{a.target}</span>}
+                    {a.detail && <span className="muted xs">{a.detail}</span>}
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </>

@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import { api, DEMO_LOCATION } from "../api.js";
+import { useStaff } from "../staff.js";
 import { TILE_ATTR, TILE_URL } from "../components/MapView.jsx";
 import { CountUp, ErrorBox, Icon, Spinner, timeAgoShort } from "../components/bits.jsx";
 
@@ -58,8 +59,14 @@ export default function Investigator() {
   const [cases, setCases] = useState(null);
   const [pat, setPat] = useState(null);
   const [error, setError] = useState(null);
-  const [filter, setFilter] = useState("all");
   const [open, setOpen] = useState(null);
+  const [detail, setDetail] = useState({});
+  const me = useStaff();
+  const toggle = (code) => {
+    if (open === code) { setOpen(null); return; }
+    setOpen(code);
+    if (!detail[code]) api.integrityCase(code).then((d) => setDetail((x) => ({ ...x, [code]: d }))).catch(setError);
+  };
   const [focus, setFocus] = useState(null);
 
   useEffect(() => {
@@ -70,30 +77,38 @@ export default function Investigator() {
     return () => clearInterval(id);
   }, []);
 
-  const list = useMemo(() => (cases || []).filter((c) => filter === "all" || c.body === filter), [cases, filter]);
+  const list = cases || [];
   if (error) return <ErrorBox error={error} />;
   if (!cases || !pat) return <Spinner />;
 
   const hot = pat.hotspots.filter((h) => h.level === "hotspot").length;
   const schools = pat.hotspots.filter((h) => h.near_school && h.reports > 1).length;
-  const count = (b) => cases.filter((c) => c.body === b).length;
 
   return (
     <div className="stack">
       <div className="officer-head">
         <div>
           <span className="eyebrow">🕵️ Investigators only · never public</span>
-          <h1>Integrity & narcotics intelligence</h1>
+          <h1>{me?.agency === "pnb" ? "Narcotics intelligence" : me?.agency === "npc" ? "Police conduct complaints" : "Bribery & corruption complaints"}</h1>
+          <p className="small">🏛️ {me?.agency_name} · signed in as <b className="mono">{me?.username}</b></p>
           <p className="muted small">Anonymous reports, grouped by AI into patterns. A pattern is a reason to look, never proof.</p>
         </div>
       </div>
-      <div className="kpis big">
-        <div className="kpi violet"><b><CountUp value={cases.length} /></b><span>Cases (ready / sent)</span></div>
-        <div className="kpi info"><b><CountUp value={count("pnb")} /></b><span>💊 Drug reports</span></div>
-        <div className="kpi brand"><b><CountUp value={count("ciaboc")} /></b><span>💰 Bribery</span></div>
-        <div className="kpi bad"><b><CountUp value={hot} /></b><span>🔥 Drug hotspots</span></div>
-        <div className="kpi bad"><b><CountUp value={schools} /></b><span>🏫 Patterns near schools</span></div>
-        <div className="kpi ok"><b><CountUp value={pat.badge_patterns.length} /></b><span>👮 Repeat badge numbers</span></div>
+      <div className="kpis wide">
+        <div className="kpi violet"><b><CountUp value={cases.length} /></b><span>Cases for your agency</span></div>
+        {me?.agency === "pnb" ? (
+          <>
+            <div className="kpi bad"><b><CountUp value={hot} /></b><span>🔥 Drug hotspots</span></div>
+            <div className="kpi bad"><b><CountUp value={schools} /></b><span>🏫 Patterns near schools</span></div>
+            <div className="kpi info"><b><CountUp value={cases.filter((c) => c.near_school).length} /></b><span>Reports near schools</span></div>
+          </>
+        ) : (
+          <>
+            <div className="kpi brand"><b><CountUp value={pat.badge_patterns.length} /></b><span>👮 Repeat badge numbers</span></div>
+            <div className="kpi info"><b><CountUp value={cases.filter((c) => c.status === "sent").length} /></b><span>Received</span></div>
+            <div className="kpi ok"><b><CountUp value={cases.filter((c) => c.anonymity === "anonymous").length} /></b><span>Fully anonymous</span></div>
+          </>
+        )}
       </div>
 
       <div className="split">
@@ -106,7 +121,7 @@ export default function Investigator() {
           </div>
         </section>
         <div className="stack">
-          <section className="panel">
+          {me?.agency === "pnb" && <section className="panel">
             <h2>🔥 Drug activity patterns</h2>
             {pat.hotspots.filter((h) => h.reports > 1).length === 0 && <p className="muted">No area has more than one report yet.</p>}
             {pat.hotspots.filter((h) => h.reports > 1).map((h, i) => (
@@ -120,8 +135,8 @@ export default function Investigator() {
                 <div className="pills">{h.drug_types.map((d) => <span key={d} className="pill">{d}</span>)}<span className="pill">latest {timeAgo(h.latest)}</span></div>
               </button>
             ))}
-          </section>
-          <section className="panel">
+          </section>}
+          {me?.agency !== "pnb" && <section className="panel">
             <h2>👮 Same badge, separate complaints</h2>
             {pat.badge_patterns.length === 0 && <p className="muted">No badge number appears in more than one complaint.</p>}
             {pat.badge_patterns.map((b) => (
@@ -130,18 +145,14 @@ export default function Investigator() {
                 <div><strong>{b.reports} complaints</strong><p className="small muted">{[...b.kinds, ...b.stations].join(" · ")}</p></div>
               </div>
             ))}
-          </section>
+          </section>}
         </div>
       </div>
 
       <section className="panel">
         <div className="row between wrap gap">
           <h2>📂 Cases</h2>
-          <div className="seg">
-            {[["all", "All"], ["pnb", "💊 Drugs"], ["ciaboc", "💰 Bribery"], ["npc", "👮 Police"]].map(([k, l]) => (
-              <button key={k} className={filter === k ? "on" : ""} onClick={() => setFilter(k)}>{l}</button>
-            ))}
-          </div>
+          <span className="chip">🔍 Opening a case is logged</span>
         </div>
         {list.length === 0 && <p className="muted">No cases here yet.</p>}
         <ul className="case-list">
@@ -150,31 +161,32 @@ export default function Investigator() {
             const isOpen = open === c.case_code;
             return (
               <li key={c.case_code} className={`${b.cls} ${isOpen ? "open" : ""}`}>
-                <button className="case-row" onClick={() => setOpen(isOpen ? null : c.case_code)}>
+                <button className="case-row" onClick={() => toggle(c.case_code)}>
                   <span className="case-ic">{b.icon}</span>
                   <span className="case-main">
-                    <strong>{c.facts.what_happened_en || "(no summary yet)"}</strong>
+                    <strong>{c.summary || "(no summary yet)"}</strong>
                     <span className="small muted mono">{c.case_code} · {b.label} · {timeAgo(c.created_at)}{c.same_badge_reports > 1 ? ` · badge in ${c.same_badge_reports} complaints` : ""}</span>
                   </span>
                   <span className={`pill ${c.status === "sent" ? "s-fixed" : "s-in_progress"}`}><i />{c.status}</span>
                 </button>
-                {isOpen && (
+                {isOpen && !detail[c.case_code] && <Spinner />}
+                {isOpen && detail[c.case_code] && ((d) => (
                   <div className="case-detail">
                     <dl className="facts">
-                      {Object.entries(LABELS).filter(([k]) => c.facts[k]).map(([k, l]) => (
-                        <div key={k}><dt>{l}</dt><dd>{String(c.facts[k])}</dd></div>
+                      {Object.entries(LABELS).filter(([k]) => d.facts[k]).map(([k, l]) => (
+                        <div key={k}><dt>{l}</dt><dd>{String(d.facts[k])}</dd></div>
                       ))}
-                      {c.facts.near_school && <div><dt>Near a school</dt><dd>Yes 🏫</dd></div>}
-                      <div><dt>Goes to</dt><dd>{c.body_name} ({c.hotline})</dd></div>
-                      <div><dt>Reporter</dt><dd>{c.anonymity === "confidential" ? `Confidential: ${c.contact || "-"}` : "Fully anonymous"}</dd></div>
-                      {c.lat != null && <div><dt>Area (~100 m)</dt><dd className="mono">{c.lat}, {c.lng}</dd></div>}
+                      {d.facts.near_school && <div><dt>Near a school</dt><dd>Yes 🏫</dd></div>}
+                      <div><dt>Goes to</dt><dd>{d.body_name} ({d.hotline})</dd></div>
+                      <div><dt>Reporter</dt><dd>{d.anonymity === "confidential" ? `Confidential: ${d.contact || "-"}` : "Fully anonymous"}</dd></div>
+                      {d.lat != null && <div><dt>Area (~100 m)</dt><dd className="mono">{d.lat}, {d.lng}</dd></div>}
                     </dl>
                     <div className="chat">
-                      {c.conversation.slice(0, 6).map((m, i) => <div key={i} className={`bubble ${m.role}`}>{m.text}</div>)}
+                      {d.conversation.slice(0, 6).map((m, i) => <div key={i} className={`bubble ${m.role}`}>{m.text}</div>)}
                     </div>
-                    {c.letter && <p className="small">📄 <strong>{c.letter.subject}</strong>{c.letter.delivered && <span className="pill s-fixed" style={{ marginLeft: 8 }}><i />received via FixLanka, sender unknown</span>}</p>}
+                    {d.letter && <p className="small">📄 <strong>{d.letter.subject}</strong>{d.letter.delivered && <span className="pill s-fixed" style={{ marginLeft: 8 }}><i />received via FixLanka, sender unknown</span>}</p>}
                   </div>
-                )}
+                ))(detail[c.case_code])}
               </li>
             );
           })}

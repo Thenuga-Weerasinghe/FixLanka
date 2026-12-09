@@ -206,11 +206,43 @@ def mark_sent(db: Session, c: IntegrityCase) -> dict:
     return case_json(db, c)
 
 
-def hotspots(db: Session) -> dict:
+def _visible(db: Session, agency: str | None):
+    q = db.query(IntegrityCase).filter(IntegrityCase.status.in_(("prepared", "sent", "ready")))
+    if agency:
+        q = q.filter(IntegrityCase.body == agency)
+    return q.order_by(IntegrityCase.id.desc())
+
+
+def investigator_list(db: Session, agency: str | None) -> list[dict]:
+    """Summaries only (no conversation, no contact). The full case is behind investigator_open, which is logged."""
+    out = []
+    for c in _visible(db, agency).all():
+        full = case_json(db, c, for_investigator=True)
+        f = c.facts or {}
+        out.append({k: full.get(k) for k in ("case_code", "status", "body", "body_name", "hotline", "created_at",
+                                            "same_badge_reports", "lat", "lng", "anonymity")}
+                   | {"summary": (f.get("what_happened_en") or "")[:160], "kind": f.get("kind", ""),
+                      "near_school": bool(f.get("near_school")), "sample": bool(f.get("sample")),
+                      "delivered": bool((c.letter or {}).get("delivered"))})
+    return out
+
+
+def investigator_open(db: Session, user, code: str) -> dict:
+    from .auth import audit
+    c = db.query(IntegrityCase).filter(IntegrityCase.code == code.strip().upper()).first()
+    if not c or (user.agency and c.body != user.agency):
+        raise HTTPException(404, "Case not found.")
+    audit(db, user, "opened anonymous case", c.code, f"{BODIES.get(c.body, {}).get('short', c.body)}")
+    db.commit()
+    return case_json(db, c, for_investigator=True)
+
+
+def hotspots(db: Session, agency: str | None = None) -> dict:
     """Investigator view: separate anonymous drug reports that point at the same area (within 300 m).
     2 reports = pattern, 3+ = hotspot. Also badge numbers named by more than one complaint.
     A pattern is a reason to look, never proof."""
-    drug = [c for c in db.query(IntegrityCase).filter(IntegrityCase.body == "pnb").all() if c.lat is not None]
+    drug = [] if agency not in (None, "pnb") else \
+        [c for c in db.query(IntegrityCase).filter(IntegrityCase.body == "pnb").all() if c.lat is not None]
     clusters: list[dict] = []
     for c in sorted(drug, key=lambda x: x.id):
         for cl in clusters:
@@ -239,7 +271,10 @@ def hotspots(db: Session) -> dict:
         })
     out.sort(key=lambda h: (-h["reports"], not h["near_school"]))
     badges: dict[str, list[IntegrityCase]] = defaultdict(list)
-    for c in db.query(IntegrityCase).filter(IntegrityCase.badge_key != "").all():
+    bq = db.query(IntegrityCase).filter(IntegrityCase.badge_key != "")
+    if agency:
+        bq = bq.filter(IntegrityCase.body == agency)
+    for c in bq.all():
         badges[c.badge_key].append(c)
     badge_patterns = sorted(
         [{"badge": (cs[0].facts or {}).get("badge_number") or k, "reports": len(cs),

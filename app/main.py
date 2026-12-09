@@ -7,7 +7,9 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .db import Base, SessionLocal, add_missing_columns, engine
+from .routers import auth as auth_router
 from .routers import citizen, integrity, officer, public
+from .services.auth import seed_staff
 from .seed import seed_offices
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -17,12 +19,14 @@ Base.metadata.create_all(engine)
 add_missing_columns()
 with SessionLocal() as _db:
     seed_offices(_db)
+    seed_staff(_db)
 
-app = FastAPI(title="Civic Problem Reporting API",
+app = FastAPI(title="FixLanka API",
               description="Snap it. We route it. AI proves it's fixed.", version="0.1.0")
 app.add_middleware(CORSMiddleware, allow_origins=[o.strip() for o in settings.cors_origins.split(",")],
                    allow_methods=["*"], allow_headers=["*"])
 app.mount("/media", StaticFiles(directory=settings.storage_dir), name="media")
+app.include_router(auth_router.router)
 app.include_router(citizen.router)
 app.include_router(officer.router)
 app.include_router(integrity.router)

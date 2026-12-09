@@ -1,7 +1,7 @@
 """Endpoints for the officer dashboard and the supervisor/admin.
 
-Auth is out of scope for the demo: the dashboard picks an office from GET /api/offices.
-Add real login before any real deployment.
+Staff sign in at POST /api/auth/login. Officers only see and work on their own office's tickets;
+admins see every office. The office list and the scoreboard stay public (transparency).
 """
 from datetime import datetime, timedelta, timezone
 
@@ -11,7 +11,8 @@ from sqlalchemy.orm import Session
 
 from ..ai.schemas import Category, RoadType
 from ..db import get_db
-from ..models import Office, Ticket, TicketEvent, TicketStatus
+from ..models import Office, StaffUser, Ticket, TicketEvent, TicketStatus
+from ..services import auth
 from ..services import demo, escalation, pipeline
 from ..services.routing import deadline_for
 from ..services.serialize import ticket_json
@@ -32,8 +33,10 @@ def offices(db: Session = Depends(get_db)):
 
 
 @router.get("/offices/{office_id}/tickets")
-def office_tickets(office_id: int, status: str | None = None, db: Session = Depends(get_db)):
-    """Inbox for one office, most urgent first."""
+def office_tickets(office_id: int, status: str | None = None, db: Session = Depends(get_db),
+                   user: StaffUser = Depends(auth.require("officer", "admin"))):
+    """Inbox for one office, most urgent first. Officers: their own office only."""
+    auth.check_office(user, office_id)
     q = db.query(Ticket).filter(Ticket.office_id == office_id)
     if status:
         q = q.filter(Ticket.status == status)
@@ -48,26 +51,34 @@ class StatusBody(BaseModel):
 
 
 @router.post("/tickets/{ticket_id}/status")
-def set_status(ticket_id: int, body: StatusBody, db: Session = Depends(get_db)):
+def set_status(ticket_id: int, body: StatusBody, db: Session = Depends(get_db),
+               user: StaffUser = Depends(auth.require("officer", "admin"))):
     t = _ticket(db, ticket_id)
+    auth.check_ticket(user, t)
     if body.status != TicketStatus.IN_PROGRESS:
         raise HTTPException(422, "Only 'in_progress' can be set here. Use /fix with a photo to close a ticket.")
     if t.status == TicketStatus.FIXED:
         raise HTTPException(409, "Ticket is already fixed.")
     t.status = TicketStatus.IN_PROGRESS
-    db.add(TicketEvent(ticket=t, type="in_progress", actor=body.officer, note=body.note))
+    db.add(TicketEvent(ticket=t, type="in_progress", actor=user.display_name, note=body.note))
+    auth.audit(db, user, "started work", t.code)
     db.commit()
     return ticket_json(t, with_events=True)
 
 
 @router.post("/tickets/{ticket_id}/fix")
 async def submit_fix(ticket_id: int, photo: UploadFile = File(...), lat: float | None = Form(None),
-                     lng: float | None = Form(None), officer: str = Form("Officer"), note: str = Form(""),
-                     db: Session = Depends(get_db)):
+                     lng: float | None = Form(None), note: str = Form(""),
+                     db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("officer", "admin"))):
     """Officer uploads the AFTER photo. The AI compares it with the BEFORE photo.
     verdict: fixed -> ticket closed and everyone notified; otherwise it stays open."""
-    return await pipeline.submit_fix(db, _ticket(db, ticket_id), photo=await photo.read(),
-                                     lat=lat, lng=lng, officer=officer, note=note)
+    t = _ticket(db, ticket_id)
+    auth.check_ticket(user, t)
+    out = await pipeline.submit_fix(db, t, photo=await photo.read(), lat=lat, lng=lng,
+                                    officer=user.display_name, note=note)
+    auth.audit(db, user, "submitted fix photo", t.code, str(out["verdict"].get("verdict", "")))
+    db.commit()
+    return out
 
 
 class OverrideBody(BaseModel):
@@ -80,9 +91,11 @@ class OverrideBody(BaseModel):
 
 
 @router.patch("/tickets/{ticket_id}")
-def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db)):
+def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db),
+             user: StaffUser = Depends(auth.require("officer", "admin"))):
     """Human in the loop: correct what the AI decided. Every change is logged."""
     t = _ticket(db, ticket_id)
+    auth.check_ticket(user, t)
     changes = {}
     for field in ("category", "road_type", "severity", "office_id"):
         value = getattr(body, field)
@@ -95,7 +108,8 @@ def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db)):
         setattr(t, field, value)
     if "severity" in changes:
         t.deadline = deadline_for(t.severity, t.created_at)
-    db.add(TicketEvent(ticket=t, type="ai_override", actor=body.officer, note=body.note, ai_json=changes))
+    db.add(TicketEvent(ticket=t, type="ai_override", actor=user.display_name, note=body.note, ai_json=changes))
+    auth.audit(db, user, "corrected AI", t.code, ", ".join(changes))
     db.commit()
     return ticket_json(t, with_events=True)
 
@@ -103,7 +117,8 @@ def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db)):
 # ---------------------------------------------------------------- admin / supervisor
 
 @router.post("/admin/escalations/run", tags=["admin"])
-async def run_escalations(use_agent: bool = False, db: Session = Depends(get_db)):
+async def run_escalations(use_agent: bool = False, db: Session = Depends(get_db),
+                          user: StaffUser = Depends(auth.require("admin"))):
     """Escalate every overdue ticket. use_agent=true runs the Google ADK agent (needs GEMINI_API_KEY)."""
     if use_agent:
         from ..ai.agents import run_escalation_agent
@@ -112,9 +127,11 @@ async def run_escalations(use_agent: bool = False, db: Session = Depends(get_db)
 
 
 @router.post("/admin/demo/age/{ticket_id}", tags=["admin"])
-def demo_age(ticket_id: int, days: int = 8, db: Session = Depends(get_db)):
+def demo_age(ticket_id: int, days: int = 8, db: Session = Depends(get_db),
+             user: StaffUser = Depends(auth.require("officer", "admin"))):
     """DEMO ONLY: move a ticket's dates back so it is overdue (the 'fast-forward 7 days' moment)."""
     t = _ticket(db, ticket_id)
+    auth.check_ticket(user, t)
     shift = timedelta(days=days)
     t.created_at -= shift
     t.deadline = datetime.now(timezone.utc) - timedelta(hours=1)
@@ -123,14 +140,14 @@ def demo_age(ticket_id: int, days: int = 8, db: Session = Depends(get_db)):
 
 
 @router.post("/admin/demo/seed", tags=["admin"])
-def demo_seed(db: Session = Depends(get_db)):
+def demo_seed(db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("admin"))):
     """DEMO ONLY: add 12 sample tickets around the demo area, plus 7 sample Integrity cases (bribery, police,
     drug reports forming a hotspot), so the map and dashboards aren't empty. All marked as sample data."""
     return {"added": demo.seed_sample_city(db)}
 
 
 @router.post("/admin/demo/reset", tags=["admin"])
-def demo_reset(confirm: str = "", db: Session = Depends(get_db)):
+def demo_reset(confirm: str = "", db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("admin"))):
     """DEMO ONLY: delete all tickets, reports, notifications and Integrity cases. Offices stay.
     Pass confirm=DELETE to run it."""
     if confirm != "DELETE":

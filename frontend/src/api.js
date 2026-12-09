@@ -5,8 +5,20 @@ const BASE = import.meta.env.VITE_API_BASE || "";
 export const APP_NAME = "FixLanka"; // change the app name here
 export const DEMO_LOCATION = { lat: 6.9271, lng: 79.8612 }; // keep in sync with app/seed.py
 
+// ---- staff sign-in (citizens never log in) ----
+const STAFF_KEY = "staff_session";
+export function getStaff() {
+  try { return JSON.parse(localStorage.getItem(STAFF_KEY) || "null"); } catch { return null; }
+}
+function setStaff(s) {
+  try { if (s) localStorage.setItem(STAFF_KEY, JSON.stringify(s)); else localStorage.removeItem(STAFF_KEY); } catch { /* ignore */ }
+  window.dispatchEvent(new Event("staff-change"));
+}
+
 async function request(path, { method = "GET", json, form } = {}) {
   const opts = { method, headers: {} };
+  const staff = getStaff();
+  if (staff?.token) opts.headers.Authorization = `Bearer ${staff.token}`;
   if (json !== undefined) {
     opts.headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(json);
@@ -22,6 +34,7 @@ async function request(path, { method = "GET", json, form } = {}) {
     if (Array.isArray(msg)) msg = msg.map((d) => `${(d.loc || []).slice(-1)[0]}: ${d.msg}`).join("; ");
     const err = new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
     err.status = res.status;
+    if (res.status === 401 && staff?.token && !path.startsWith("/api/auth/login")) setStaff(null); // session ended
     throw err;
   }
   return data;
@@ -38,6 +51,16 @@ export function setToken(t) {
 }
 
 export const api = {
+  // staff login
+  login: async (username, password) => {
+    const r = await request("/api/auth/login", { method: "POST", json: { username, password } });
+    setStaff({ token: r.token, user: r.user });
+    return r.user;
+  },
+  logout: async () => { try { await request("/api/auth/logout", { method: "POST" }); } finally { setStaff(null); } },
+  demoAccounts: () => request("/api/auth/demo-accounts"),
+  auditLog: () => request("/api/admin/audit"),
+  integrityCase: (code) => request(`/api/admin/integrity/${code}`),
   health: () => request("/api/health"),
   stats: () => request("/api/stats"),
   allTickets: (status) => request(`/api/tickets${status ? `?status=${status}` : ""}`),
@@ -101,7 +124,7 @@ export const api = {
   scoreboard: () => request("/api/admin/scoreboard"),
   makeOverdue: (id) => request(`/api/admin/demo/age/${id}`, { method: "POST" }),
   integrityCases: () => request("/api/admin/integrity"),
-  integrityPatterns: () => request("/api/admin/integrity/patterns"),
+  integrityPatterns: () => request("/api/admin/integrity-patterns"),
   seedDemo: () => request("/api/admin/demo/seed", { method: "POST" }),
   resetDemo: () => request("/api/admin/demo/reset?confirm=DELETE", { method: "POST" }),
 };

@@ -10,6 +10,8 @@ import Activity from "./pages/Activity.jsx";
 import Integrity from "./pages/Integrity.jsx";
 import Investigator from "./pages/Investigator.jsx";
 import Staff from "./pages/Staff.jsx";
+import Login from "./pages/Login.jsx";
+import { PAGE_ROLES, useStaff } from "./staff.js";
 import Officer from "./pages/Officer.jsx";
 import Admin from "./pages/Admin.jsx";
 import { go } from "./router.js";
@@ -59,18 +61,38 @@ function TabBar({ route, unread }) {
   );
 }
 
-function StaffNav({ route }) {
-  const item = (path, icon, label) => (
+function StaffNav({ route, user }) {
+  const item = (path, icon, label) => (!user || PAGE_ROLES[path].includes(user.role)) && (
     <a href={`#/${path}`} className={route[0] === path ? "on" : ""}><Icon name={icon} size={18} /> {label}</a>
   );
   return (
     <nav className="staffnav">
-      {item("staff", "lock", "Portal")}
-      {item("officer", "list", "Officer")}
-      {item("admin", "chart", "Admin")}
-      {item("investigator", "shield", "Investigator")}
+      {user && item("staff", "lock", "Portal")}
+      {user && item("officer", "list", "Officer")}
+      {user && item("admin", "chart", "Admin")}
+      {user && item("investigator", "shield", "Investigator")}
+      {user && (
+        <span className="who" title={user.office || user.agency_name || ""}>
+          <b>{user.username}</b>
+          <button className="link" onClick={() => api.logout().then(() => go("/staff"))}>Sign out</button>
+        </span>
+      )}
       <a href="#/">← Citizen app</a>
     </nav>
+  );
+}
+
+function NoAccess({ user }) {
+  return (
+    <div className="panel center" style={{ maxWidth: 520, margin: "40px auto" }}>
+      <span style={{ fontSize: "2.4rem" }}>🚫</span>
+      <h2>Your account can't open this page</h2>
+      <p className="muted">Signed in as <b>{user.username}</b> ({user.role}{user.office ? `, ${user.office}` : ""}{user.agency_name ? `, ${user.agency_name}` : ""}).</p>
+      <div className="row gap" style={{ justifyContent: "center" }}>
+        <a className="btn ghost" href="#/staff">Back to portal</a>
+        <button className="btn primary" onClick={() => api.logout().then(() => go("/staff"))}>Sign in as someone else</button>
+      </div>
+    </div>
   );
 }
 
@@ -83,7 +105,8 @@ export default function App() {
   const [toasts, setToasts] = useState([]);
   const [unread, setUnread] = useState(0);
   const [aiMode, setAiMode] = useState("");
-  const staff = ["officer", "admin", "investigator", "staff"].includes(route[0]);
+  const staff = ["officer", "admin", "investigator", "staff", "login"].includes(route[0]);
+  const user = useStaff();
 
   useEffect(() => { api.health().then((h) => setAiMode(h.ai_mode)).catch(() => setAiMode("offline")); }, []);
   useEffect(() => { if (route[0] === "activity") setUnread(0); }, [route]);
@@ -122,6 +145,14 @@ export default function App() {
     default: page = <Home />;
   }
 
+  // Staff pages need the right sign-in. The server checks too; this just shows the right screen.
+  if (PAGE_ROLES[route[0]] || route[0] === "login") {
+    if (!user) page = <Login next={route[0] === "login" ? "" : route.join("/")} />;
+    else if (route[0] === "login") page = <Staff user={user} />;
+    else if (!PAGE_ROLES[route[0]].includes(user.role)) page = <NoAccess user={user} />;
+  }
+  if (route[0] === "staff" && user) page = <Staff user={user} />;
+
   const fullBleed = route[0] === "nearby";
 
   return (
@@ -129,14 +160,14 @@ export default function App() {
       <div className={`app ${staff ? "staff" : "citizen"} ${["integrity", "investigator"].includes(route[0]) ? "theme-violet" : ""}`} lang={lang}>
         <div className="bg-glow" aria-hidden="true" />
         <header className="topbar">
-          <a href={staff ? "#/officer" : "#/"} className="brand"><Logo /> <span>{APP_NAME}</span>{staff && <em>Staff</em>}</a>
+          <a href={staff ? "#/staff" : "#/"} className="brand"><Logo /> <span>{APP_NAME}</span>{staff && <em>Staff</em>}</a>
           <div className="row gap">
             {aiMode && (
               <span className={`ai-mode ${aiMode}`} title={aiMode === "gemini" ? "Real Gemini AI" : "Mock AI (no key)"}>
                 <i />{aiMode === "gemini" ? "Gemini" : aiMode}
               </span>
             )}
-            {staff ? <StaffNav route={route} /> : (
+            {staff ? <StaffNav route={route} user={user} /> : (
               <select className="lang" value={lang} onChange={(e) => setLang(e.target.value)} aria-label="Language">
                 {LANGS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
               </select>
