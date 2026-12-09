@@ -157,7 +157,16 @@ function TicketWork({ code, offices, onChange }) {
   const [edit, setEdit] = useState(null);
   const preview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
 
-  const load = () => api.ticket(code).then((x) => { setT(x); setEdit({ category: x.category, road_type: x.road_type, severity: x.severity, office_id: x.office?.id }); }).catch(setError);
+  const toLocalInput = (iso) => {
+    if (!iso) return "";
+    const d = new Date(iso);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+  const load = () => api.ticket(code).then((x) => {
+    setT(x);
+    setEdit({ category: x.category, road_type: x.road_type, severity: x.severity, office_id: x.office?.id, deadline: toLocalInput(x.deadline) });
+  }).catch(setError);
   useEffect(() => { load(); }, [code]); // eslint-disable-line
 
   async function run(fn) {
@@ -226,6 +235,22 @@ function TicketWork({ code, offices, onChange }) {
             <span className="chip">👷 {me?.name}</span>
             {t.status === "open" && <button className="btn ghost" disabled={busy} onClick={() => run(() => api.startWork(t.id, officer))}>🛠️ Start work</button>}
           </div>
+          {edit && (
+            <div className="deadline-bar row gap wrap">
+              <label className="deadline-field">
+                <span>⏱ Set deadline</span>
+                <input type="datetime-local" value={edit.deadline || ""} onChange={(e) => setEdit({ ...edit, deadline: e.target.value })} />
+              </label>
+              <button
+                type="button"
+                className="btn ghost sm"
+                disabled={busy || !edit.deadline}
+                onClick={() => run(() => api.override(t.id, { deadline: new Date(edit.deadline).toISOString(), officer, note: "Officer set deadline" }))}
+              >
+                Save deadline
+              </button>
+            </div>
+          )}
           <label className="drop">
             <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => setPhoto(e.target.files[0] || null)} />
             {preview ? <img src={preview} alt="" /> : <><Icon name="camera" size={30} /><strong>Upload the AFTER photo</strong><small>The AI compares it with the citizen's photo</small></>}
@@ -249,8 +274,14 @@ function TicketWork({ code, offices, onChange }) {
             <label>Road type<select value={edit.road_type} onChange={(e) => setEdit({ ...edit, road_type: e.target.value })}>{ROAD_TYPES.map((c) => <option key={c}>{c}</option>)}</select></label>
             <label>Severity<select value={edit.severity} onChange={(e) => setEdit({ ...edit, severity: +e.target.value })}>{[1, 2, 3, 4, 5].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label>Office<select value={edit.office_id || ""} onChange={(e) => setEdit({ ...edit, office_id: +e.target.value })}>{offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+            <label>Deadline<input type="datetime-local" value={edit.deadline || ""} onChange={(e) => setEdit({ ...edit, deadline: e.target.value })} /></label>
           </div>
-          <button className="btn ghost" disabled={busy} onClick={() => run(() => api.override(t.id, { ...edit, officer, note: "Corrected in dashboard" }))}>Save correction</button>
+          <button className="btn ghost" disabled={busy} onClick={() => {
+            const payload = { ...edit, officer, note: "Corrected in dashboard" };
+            if (!edit.deadline || edit.deadline === toLocalInput(t.deadline)) delete payload.deadline;
+            else payload.deadline = new Date(edit.deadline).toISOString();
+            run(() => api.override(t.id, payload));
+          }}>Save correction</button>
         </details>
       )}
 

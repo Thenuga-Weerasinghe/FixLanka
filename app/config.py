@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     gemini_model: str = "gemini-3.5-flash"
     # Tried in order when the main model is overloaded (503) or rate-limited (429).
     # Unknown model names are skipped automatically.
-    gemini_fallback_models: str = "gemini-flash-lite-latest,gemini-2.5-flash"
+    gemini_fallback_models: str = "gemini-3.5-flash-lite"
     gemini_retries: int = 3  # attempts per model, with 1 s, 2 s, 4 s waits
     # "auto" = mock when no API key is set, real Gemini when it is. "1" = always mock, "0" = always real.
     ai_mock: str = "auto"

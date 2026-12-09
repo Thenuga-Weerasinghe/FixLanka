@@ -86,6 +86,7 @@ class OverrideBody(BaseModel):
     road_type: RoadType | None = None
     severity: int | None = None
     office_id: int | None = None
+    deadline: datetime | None = None
     officer: str = "Officer"
     note: str = ""
 
@@ -108,6 +109,10 @@ def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db),
         setattr(t, field, value)
     if "severity" in changes:
         t.deadline = deadline_for(t.severity, t.created_at)
+    if body.deadline is not None:
+        new_dl = body.deadline.replace(tzinfo=timezone.utc) if body.deadline.tzinfo is None else body.deadline.astimezone(timezone.utc)
+        changes["deadline"] = {"from": t.deadline.isoformat() if t.deadline else None, "to": new_dl.isoformat()}
+        t.deadline = new_dl
     db.add(TicketEvent(ticket=t, type="ai_override", actor=user.display_name, note=body.note, ai_json=changes))
     auth.audit(db, user, "corrected AI", t.code, ", ".join(changes))
     db.commit()

@@ -89,6 +89,7 @@ export default function Integrity() {
 
   async function start() {
     if (!text.trim() && !audio) { setError(new Error(t("intWhat"))); return; }
+    if (anonymity === "confidential" && !contact.trim()) { setError(new Error(t("intContact"))); return; }
     const location = topic === "drugs" && withPlace ? place : null;
     const r = await run(() => api.integrityStart({ text, audio, anonymity, contact, location }));
     if (!r) return;
@@ -197,15 +198,23 @@ export default function Integrity() {
   return (
     <div className="stack">
       <QuickExit />
-      <section className="case-box no-print">
-        <h2>{t("intCase")}</h2>
-        <div className="case-ids">
-          <div><small>Code</small><strong>{kase.case_code}</strong></div>
-          <div><small>PIN</small><strong>{pin}</strong></div>
-        </div>
-        <p className="hint">✍️ {t("intWriteDown")}</p>
-        <p className="case-route"><span className="pill s-in_progress"><i />{status}</span> → {kase.body_name}</p>
-      </section>
+      {kase.anonymity === "confidential" ? (
+        <section className="case-box no-print">
+          <h2>{t("intCase")}</h2>
+          <div className="case-ids">
+            <div><small>Code</small><strong>{kase.case_code}</strong></div>
+            <div><small>PIN</small><strong>{pin}</strong></div>
+          </div>
+          <p className="hint">✍️ {t("intWriteDown")}</p>
+          <p className="case-route"><span className="pill s-in_progress"><i />{status}</span> → {kase.body_name}</p>
+        </section>
+      ) : (
+        <section className="case-box no-print">
+          <h2>🔒 Anonymous Report</h2>
+          <p className="hint">No personal details or tracking code are stored. Once submitted, it goes straight to {kase.body_name}.</p>
+          <p className="case-route"><span className="pill s-in_progress"><i />{status}</span> → {kase.body_name}</p>
+        </section>
+      )}
 
       {kase.safety_note && <div className="alert info no-print">🛡️ {kase.safety_note}</div>}
       {kase.has_location && <p className="hint no-print">📍 Location saved as an area of about 100 m, never an exact point.</p>}
