@@ -11,6 +11,13 @@ class Category(str, Enum):
     drains = "drains"
     street_lights = "street_lights"
     water_leaks = "water_leaks"
+    electricity = "electricity"        # CEB / LECO
+    public_health = "public_health"    # MOH / PHI: dengue breeding, food hygiene
+    canals = "canals"                  # Irrigation Department
+    pollution = "pollution"            # Central Environmental Authority
+    disaster = "disaster"              # Disaster Management Centre
+    railway = "railway"                # Sri Lanka Railways
+    traffic = "traffic"                # Police traffic division
     other = "other"
 
 

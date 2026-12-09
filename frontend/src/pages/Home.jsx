@@ -40,7 +40,7 @@ export default function Home() {
           <span>{t("reportProblemSub")}</span>
         </div>
         <Icon name="arrow" size={22} className="cta-arrow" />
-        <div className="cta-cats">{CATEGORIES.map((c) => <span key={c}><CatIcon c={c} /></span>)}</div>
+        <div className="cta-cats">{CATEGORIES.slice(0, 6).map((c) => <span key={c}><CatIcon c={c} /></span>)}<span className="more">{t("moreTypes")}</span></div>
       </a>
 
       <section className="panel pulse-panel">

@@ -230,9 +230,20 @@ async def write_complaint(body_name: str, code: str, facts: dict) -> ComplaintLe
 # ---------------------------------------------------------------- mock rules
 
 _KEYWORDS = {  # most specific first: "water pipe leaking on the road" is a water leak, not a road
-    Category.water_leaks: ["leak", "pipe", "burst", "වතුර කාන්දු", "நீர் கசிவு"],
+    Category.public_health: ["mosquito", "dengue", "stagnant", "food stall", "dead dog", "dead animal", "ඩෙංගු", "මදුරු",
+                             "டெங்கு", "நுளம்பு"],
+    Category.traffic: ["traffic light", "traffic signal", "signal not", "dangerous junction", "zebra crossing",
+                       "සංඥා", "சமிக்ஞை"],
+    Category.railway: ["railway", "level crossing", "train", "rail gate", "දුම්රිය", "ரயில்"],
+    Category.disaster: ["fallen tree", "tree fell", "tree has fallen", "landslide", "earth slip", "නායයෑම", "ගසක් වැටී",
+                        "மண்சரிவு", "மரம் விழுந்"],
+    Category.pollution: ["smoke", "burning", "factory", "pollution", "chemical", "දුම", "புகை", "மாசு"],
+    Category.canals: ["canal", "ela ", "tank bund", "wewa", "ඇළ", "වැව", "வாய்க்கால்", "குளம்"],
+    Category.electricity: ["power line", "power pole", "electric pole", "transformer", "power cut", "wires hanging",
+                           "විදුලි කණුව", "විදුලිය", "மின் கம்பம்", "மின்சாரம்"],
+    Category.water_leaks: ["leak", "pipe", "burst", "no water", "වතුර කාන්දු", "நீர் கசிவு"],
     Category.street_lights: ["street light", "lamp", "light", "විදුලි පහන", "පහන", "விளக்கு"],
-    Category.drains: ["drain", "canal", "flood", "water logging", "කානු", "ගංවතුර", "வடிகால்", "kanu"],
+    Category.drains: ["drain", "flood", "water logging", "කානු", "ගංවතුර", "வடிகால்", "kanu"],
     Category.garbage: ["garbage", "rubbish", "waste", "dump", "කුණු", "குப்பை", "kunu"],
     Category.roads: ["pothole", "road", "වළ", "පාර", "මාර්ග", "குழி", "சாலை", "wala", "para"],
 }
@@ -248,7 +259,11 @@ def _mock_analyze(text: str, photos: list[Media], audio: Media | None) -> Report
     severity = 5 if emergency else 4 if any(w in t for w in ["big", "deep", "large", "danger", "loku"]) else 3
     title = {Category.roads: "Pothole on road", Category.garbage: "Garbage dumped by road",
              Category.drains: "Blocked drain", Category.street_lights: "Street light not working",
-             Category.water_leaks: "Water pipe leak", Category.other: "Public facility problem"}[category]
+             Category.water_leaks: "Water pipe leak", Category.electricity: "Damaged power line or pole",
+             Category.public_health: "Dengue mosquito breeding site", Category.canals: "Canal or tank problem",
+             Category.pollution: "Pollution reported", Category.disaster: "Fallen tree or landslide risk",
+             Category.railway: "Railway crossing problem", Category.traffic: "Traffic light not working",
+             Category.other: "Public facility problem"}[category]
     return ReportAnalysis(
         is_public_issue=not rejected,
         is_emergency=emergency,

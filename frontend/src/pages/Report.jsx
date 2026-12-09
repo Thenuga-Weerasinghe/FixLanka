@@ -14,7 +14,11 @@ const REDIRECT_LABEL = {
 };
 const QUICK = {
   roads: "Pothole on the road", garbage: "Garbage dumped here", drains: "Drain is blocked",
-  street_lights: "Street light not working", water_leaks: "Water pipe leaking", other: "Public facility damaged",
+  street_lights: "Street light not working", water_leaks: "Water pipe leaking", electricity: "Power pole or line damaged",
+  public_health: "Mosquitoes breeding in stagnant water (dengue risk)", canals: "Canal is blocked and overflowing",
+  pollution: "Plastic burning and smoke", disaster: "A fallen tree is blocking the road",
+  railway: "Railway level crossing gate broken", traffic: "Traffic light not working at the junction",
+  other: "Public facility damaged",
 };
 
 // Citizen: a 3-step wizard (photo -> describe -> location), an AI scanning screen, then the result.

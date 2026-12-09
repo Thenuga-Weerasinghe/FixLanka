@@ -1026,3 +1026,6 @@ td { border-color: var(--line); }
   .home.bento .bento-feed { grid-column: span 12; }
   .home.bento .integrity-card { align-self: stretch; }
 }
+.cta-cats { flex-wrap: wrap; }
+.cta-cats span.more { flex: 1.4; font-size: .74rem; font-weight: 700; color: var(--brand); }
+.qlist .cat-art.small .cat-ic, .tcard .cat-art.small .cat-ic { color: var(--c); }

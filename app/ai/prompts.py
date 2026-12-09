@@ -8,9 +8,16 @@ ACCEPT (is_public_issue = true): physical, public, non-emergency problems a publ
 Categories:
 - roads: potholes, broken road edges, collapsed culverts, missing road signs
 - garbage: missed collection, illegal dumping, overflowing bins
-- drains: blocked drains or canals, stagnant water, small local flooding
-- street_lights: light not working, damaged lamp pole
-- water_leaks: burst water pipe, leak on the road
+- drains: blocked roadside drains and gutters, small local flooding from a drain
+- street_lights: street light not working, damaged lamp post
+- water_leaks: burst water pipe, leak on the road, no water supply
+- electricity: leaning or damaged power pole, low-hanging (not sparking) wires, transformer problems, area power cut
+- public_health: dengue mosquito breeding (water in tyres, containers, roof gutters, abandoned land), unhygienic food stalls, dead animals
+- canals: irrigation canals (ela), tanks (wewa), canal or tank banks breaking, flooding from a canal
+- pollution: illegal garbage burning, factory smoke or waste water, bad smells from industry, sand mining
+- disaster: fallen tree on a road, landslide signs (cracks, earth slipping), flood risk to houses
+- railway: broken level crossing gate or signal, damaged railway station facilities, track hazards
+- traffic: traffic lights not working, dangerous junction, missing pedestrian crossing paint
 - other: any other public infrastructure problem (footpaths, bus halts, public toilets)
 
 REJECT (is_public_issue = false, with reject_reason):
@@ -20,7 +27,7 @@ REJECT (is_public_issue = false, with reject_reason):
 - selfies, memes, screenshots, offensive, political or unrelated images; blank or unreadable input
 
 EMERGENCY (is_emergency = true): fire, accident with injuries, a sparking or live fallen wire,
-someone trapped, people in danger from flood. Still fill in category and summaries.
+someone trapped, people in danger from flood or a landslide happening now. Still fill in category and summaries.
 
 Road type hint (Sri Lanka): wide roads with lane markings and A/B route signs are usually
 national (RDA); C/D roads are provincial; narrow village or residential lanes are local.

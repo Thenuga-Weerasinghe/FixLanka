@@ -4,10 +4,13 @@ import { media } from "../api.js";
 import { useT } from "../i18n.js";
 
 export const CATEGORY_ICON = {
-  roads: "🛣️", garbage: "🗑️", drains: "🌊", street_lights: "💡", water_leaks: "🚰", other: "🏛️",
+  roads: "🛣️", garbage: "🗑️", drains: "🌊", street_lights: "💡", water_leaks: "🚰", electricity: "⚡",
+  public_health: "🦟", canals: "🌾", pollution: "🏭", disaster: "🌳", railway: "🚆", traffic: "🚦", other: "🏛️",
 };
 export const CATEGORY_COLOR = {
-  roads: "#c2410c", garbage: "#4d7c0f", drains: "#0e7490", street_lights: "#b45309", water_leaks: "#0369a1", other: "#6d28d9",
+  roads: "#c2410c", garbage: "#4d7c0f", drains: "#0e7490", street_lights: "#b45309", water_leaks: "#0369a1",
+  electricity: "#ca8a04", public_health: "#be123c", canals: "#0f766e", pollution: "#57534e", disaster: "#15803d",
+  railway: "#7c2d12", traffic: "#b91c1c", other: "#6d28d9",
 };
 
 // Hand-drawn line icons (from the Lovable "Monsoon Paper" design), shared by the UI and map markers.
@@ -17,6 +20,13 @@ const CAT_PATHS = {
   drains: "M3 5h18v13H3V5Zm4 3v7m5-7v7m5-7v7M3 21c3-2 5 2 8 0s5 2 10 0",
   street_lights: "M10 21V5c0-3 8-3 8 0v2M14 7h8l-2 4h-4l-2-4ZM6 21h8M15 15l-2 2m7-2 2 2",
   water_leaks: "M12 2S4 11 4 16a8 8 0 0 0 16 0c0-5-8-14-8-14ZM8 15c-1 3 1 5 3 5",
+  electricity: "M13 2 5 13h6l-1 9 8-11h-6l1-9Z",
+  public_health: "M10 12a2 3.5 0 1 0 4 0 2 3.5 0 1 0-4 0ZM12 8.5V6m0 0-2-3m2 3 2-3M10.3 10 4 6.5m9.7 3.5L20 6.5M10.5 14 5 18m8.5-4 5.5 4M12 15.5V21",
+  canals: "M2 9c2-2 4 2 6 0s4 2 6 0 4 2 6 0M2 15c2-2 4 2 6 0s4 2 6 0 4 2 6 0M3 4h18M3 20h18",
+  pollution: "M3 21V11l5 3v-3l5 3V6h4v15H3ZM7 18h2m3 0h2M15 6c0-2 2-2 2-4m2 4c0-2 2-2 2-4",
+  disaster: "M3 21h18M4 18l11-7M15 11a4 4 0 1 0 5.5-3.5A4 4 0 0 0 15 11ZM7 21l-1.5-3M18 13l1 3",
+  railway: "M8 3 5 21M16 3l3 18M6.4 8h11.2M5.7 13h12.6M5 18h14",
+  traffic: "M8 2h8v15H8V2ZM12 17v5M9 22h6M10.5 5.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0ZM10.5 9.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0ZM10.5 13.5a1.5 1.5 0 1 0 3 0 1.5 1.5 0 1 0-3 0Z",
   other: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
 };
 export const catSvg = (c) =>
@@ -34,7 +44,8 @@ export function CatIcon({ c, size }) {
 export function InkStamp({ children, tone = "", big = false }) {
   return <em className={`ink-stamp ${tone} ${big ? "big" : ""}`}>{children}</em>;
 }
-export const CATEGORIES = ["roads", "garbage", "drains", "street_lights", "water_leaks", "other"];
+export const CATEGORIES = ["roads", "garbage", "drains", "street_lights", "water_leaks", "electricity", "public_health",
+  "canals", "pollution", "disaster", "railway", "traffic", "other"];
 
 export function statusColor(t) {
   if (t.status === "fixed") return "var(--ok)";

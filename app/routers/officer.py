@@ -141,7 +141,7 @@ def demo_age(ticket_id: int, days: int = 8, db: Session = Depends(get_db),
 
 @router.post("/admin/demo/seed", tags=["admin"])
 def demo_seed(db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("admin"))):
-    """DEMO ONLY: add 12 sample tickets around the demo area, plus 7 sample Integrity cases (bribery, police,
+    """DEMO ONLY: add 20 sample tickets across all 12 departments, plus 7 sample Integrity cases (bribery, police,
     drug reports forming a hotspot), so the map and dashboards aren't empty. All marked as sample data."""
     return {"added": demo.seed_sample_city(db)}
 

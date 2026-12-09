@@ -144,7 +144,7 @@ def test_photo_is_stripped_of_exif():
 
 def test_stats_and_sample_data():
     added = client.post("/api/admin/demo/seed", headers=ADMIN).json()["added"]
-    assert added == 12
+    assert added == 20
     s = client.get("/api/stats").json()
     assert s["totals"]["tickets"] >= 12 and s["totals"]["fixed"] >= 5
     assert s["totals"]["fake_fixes_caught"] >= 1 and s["totals"]["avg_fix_hours"]
@@ -170,3 +170,21 @@ def test_staff_login_and_office_rules():
     assert client.get("/api/auth/me", headers=officer).status_code == 401
     log = client.get("/api/admin/audit", headers=ADMIN).json()
     assert any(a["action"] == "signed in" and a["username"] == "nwsdb" for a in log)
+
+
+def test_new_departments_route_correctly():
+    cases = {
+        "Mosquito larvae in water inside old tyres, dengue risk": "moh",
+        "Electric pole leaning and power line hanging low": "leco",
+        "Canal ela is blocked and overflowing": "irrigation",
+        "Factory smoke and burning plastic every night": "cea",
+        "A fallen tree is blocking the road": "dmc",
+        "Railway level crossing gate is broken": "railways",
+        "Traffic light at the junction is not working": "traffic_police",
+    }
+    for text, office_type in cases.items():
+        r = client.post("/api/reports", data={"lat": LAT, "lng": LNG, "text": text}).json()
+        assert r["status"] in ("created", "merged"), (text, r)
+        assert r["ticket"]["office"]["type"] == office_type, (text, r["ticket"]["office"])
+    accounts = {a["username"] for a in client.get("/api/auth/demo-accounts").json()["accounts"]}
+    assert {"moh", "leco", "ceb", "irrigation", "cea", "dmc", "railways", "traffic"} <= accounts

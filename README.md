@@ -24,7 +24,7 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 | --- | --- | --- |
 | 📸 | Report in 3 taps | Photo → type or speak (Sinhala / Tamil / Singlish / English) → location |
 | 🧠 | AI understands it | Category, severity, size estimate, outline box on the photo, summary in 3 languages |
-| 🏢 | Routed automatically | Nearest responsible office (Pradeshiya Sabha, RDA, NWSDB, CEB…) with a fix deadline |
+| 🏢 | Routed automatically to 12 departments | Council, RDA, Provincial RDA, NWSDB, LECO/CEB, MOH (dengue), Irrigation, CEA, DMC, Railways, Traffic Police, with a fix deadline |
 | 🔁 | No duplicates | Same problem nearby joins the existing ticket ("I saw it too") |
 | 🚨 | Emergencies | Dangerous reports show 119 / 110 / 1990 / 117 call buttons |
 | 🕶️ | Privacy | Faces and number plates blurred, GPS/EXIF stripped, no account needed |
@@ -58,7 +58,7 @@ The server checks the role on every request, not just the screen.
 
 | Account | Role | Can see |
 | --- | --- | --- |
-| `council`, `rda`, `prda`, `nwsdb` | Officer | **Only their own office's** tickets: start work, upload the after photo, correct the AI |
+| `council`, `rda`, `prda`, `nwsdb`, `leco`, `ceb`, `moh`, `irrigation`, `cea`, `dmc`, `railways`, `traffic` | Officer | **Only their own office's** tickets: start work, upload the after photo, correct the AI |
 | `admin` | Admin | Dashboards, escalations, demo data, **audit log**. Can't read anonymous cases |
 | `ciaboc` | Investigator | Only bribery complaints + repeat badge numbers |
 | `npc` | Investigator | Only police-conduct complaints |
@@ -78,6 +78,25 @@ and **every anonymous case an investigator opens** goes into the audit log (Admi
 3. Type or speak what happened. For drugs you can add a rough location; it's blurred to about 100 m.
 4. Answer the AI's 1–3 questions, then **Prepare my complaint / report**.
 5. Write down the **case code + PIN**, then email, print or call the hotline shown. Track it later with the code + PIN.
+
+## Departments and what goes where
+
+| Problem type | Goes to | Officer login |
+| --- | --- | --- |
+| Garbage, drains, street lights, local roads, other | Pradeshiya Sabha / Urban / Municipal Council | `council` |
+| National roads (A/B) | RDA | `rda` |
+| Provincial roads (C/D) | Provincial RDA | `prda` |
+| Water leaks, no water | NWSDB | `nwsdb` |
+| Power poles and lines, transformers, power cuts | LECO where it covers the area, otherwise CEB | `leco`, `ceb` |
+| 🦟 Dengue breeding sites, food hygiene, dead animals | MOH office (PHI) | `moh` |
+| Canals (ela), tanks (wewa), canal flooding | Irrigation Department | `irrigation` |
+| Burning, factory smoke or waste, pollution | Central Environmental Authority | `cea` |
+| Fallen trees, landslide signs, flood risk | Disaster Management Centre | `dmc` |
+| Level crossings, stations, tracks | Sri Lanka Railways | `railways` |
+| Broken traffic lights, dangerous junctions | Traffic Police | `traffic` |
+
+Routing is plain rules (`app/services/routing.py`), not AI: Gemini picks the problem type, the code picks the office.
+Offices and their areas are in `app/seed.py`; new ones are added automatically on the next start.
 
 ## AI tools used
 
@@ -117,7 +136,7 @@ uvicorn app.main:app --reload
   To change the screens: `cd frontend && npm install && npm run dev`, then `npm run build`.
 - **No API key?** It runs in **mock mode** (simple rules), shown by the yellow MOCK badge.
   With `GEMINI_API_KEY` the badge turns green and real Gemini is used.
-- **Empty map?** Admin → **+ Add sample city data** adds 12 sample problems.
+- **Empty map?** Admin → **+ Add sample city data** adds 20 sample problems across all 12 departments.
 - **Phone:** camera, GPS and mic need https. Run `cloudflared tunnel --url http://localhost:8000`
   and open the https link it prints.
 - Voice notes need **ffmpeg** (`winget install ffmpeg`). Tests: `pytest -q`.
@@ -174,7 +193,7 @@ mock rules instead of crashing.
 | Demo | `POST /api/admin/demo/age/{id}?days=8` | Make a ticket overdue ("fast-forward 7 days") |
 | Public | `GET /api/stats` | Dashboard numbers, per-category counts, live activity feed, latest fixes |
 | Public | `GET /api/tickets?status=&limit=` | Every ticket, for the city map |
-| Demo | `POST /api/admin/demo/seed` | Add 12 sample problems (marked "sample data") |
+| Demo | `POST /api/admin/demo/seed` | Add 20 sample problems across all departments (marked "sample data") |
 | Demo | `POST /api/admin/demo/reset?confirm=DELETE` | Wipe all tickets, reports and complaints |
 | Citizen | `POST /api/integrity/start` (multipart) | Anonymous report: `text`, `audio`, `anonymity`, `contact`, optional `lat`/`lng` (rounded to ~110 m) → case code + PIN + first question, or `status: help` (NDDCB 1927) |
 | Citizen | `POST /api/integrity/{code}/answer` (multipart) | `pin`, `text`, `audio` → next question or `ready` |

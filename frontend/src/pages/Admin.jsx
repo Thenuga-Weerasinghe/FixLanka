@@ -116,7 +116,7 @@ export default function Admin({ publicView = false }) {
             </section>
             <section className="panel">
               <h2>🧪 Demo data</h2>
-              <p className="muted">Fill the map and dashboard with 12 sample problems around the demo area (marked "sample data" in their timelines). Create the tickets you show live with real photos.</p>
+              <p className="muted">Fill the map and dashboard with 20 sample problems across all 12 departments (marked "sample data" in their timelines). Create the tickets you show live with real photos.</p>
               <div className="row gap wrap">
                 <button className="btn ghost" disabled={!!busy} onClick={() => doit("seed", api.seedDemo, (r) => setMsg(`Added ${r.added} sample tickets.`))}>+ Add sample city data</button>
                 <button className={`btn ${armed ? "danger" : "ghost"}`} disabled={!!busy}

@@ -21,7 +21,9 @@ from ..models import AuditLog, Office, StaffSession, StaffUser, Ticket
 ROLES = ("officer", "admin", "investigator")
 AGENCY_NAMES = {"ciaboc": "Bribery Commission (CIABOC)", "npc": "National Police Commission",
                 "pnb": "Police narcotics unit"}
-_OFFICE_USERNAMES = {"local_council": "council", "rda": "rda", "provincial_rda": "prda", "nwsdb": "nwsdb"}
+_OFFICE_USERNAMES = {"local_council": "council", "rda": "rda", "provincial_rda": "prda", "nwsdb": "nwsdb",
+                     "leco": "leco", "ceb": "ceb", "moh": "moh", "irrigation": "irrigation", "cea": "cea",
+                     "dmc": "dmc", "railways": "railways", "traffic_police": "traffic"}
 _failed: dict[str, list[datetime]] = defaultdict(list)
 MAX_FAILED, LOCK_MINUTES = 5, 15
 
