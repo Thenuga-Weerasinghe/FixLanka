@@ -4,6 +4,7 @@ import { useT } from "../i18n.js";
 import LocationPicker from "../components/LocationPicker.jsx";
 import VoiceRecorder from "../components/VoiceRecorder.jsx";
 import PhotoWithBox from "../components/PhotoWithBox.jsx";
+import CameraCapture from "../components/CameraCapture.jsx";
 import {
   CATEGORIES, CatIcon, ConfidenceRing, ErrorBox, Icon, Severity, StatusPill, fmtDate, summaryIn,
 } from "../components/bits.jsx";
@@ -26,6 +27,7 @@ export default function Report() {
   const t = useT();
   const [step, setStep] = useState(0);
   const [photos, setPhotos] = useState([]);
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [audio, setAudio] = useState(null);
   const [text, setText] = useState("");
   const [loc, setLoc] = useState(null);
@@ -81,13 +83,23 @@ export default function Report() {
 
       {step === 0 && (
         <section className="panel">
-          {photos.length === 0 ? (
-            <label className="capture">
-              <input type="file" accept="image/*" capture="environment" multiple onChange={addPhotos} hidden />
-              <span className="capture-ic"><Icon name="camera" size={44} stroke={1.6} /></span>
-              <strong>{t("tapToCapture")}</strong>
-              <small>{t("upTo3")}</small>
-            </label>
+          {cameraOpen ? (
+            <CameraCapture
+              onCapture={(file) => { setPhotos((p) => [...p, file].slice(0, 3)); setCameraOpen(false); }}
+              onClose={() => setCameraOpen(false)}
+            />
+          ) : photos.length === 0 ? (
+            <div className="stack">
+              <button type="button" className="capture" onClick={() => setCameraOpen(true)}>
+                <span className="capture-ic"><Icon name="camera" size={44} stroke={1.6} /></span>
+                <strong>{t("tapToCapture")}</strong>
+                <small>{t("upTo3")}</small>
+              </button>
+              <label className="btn ghost wide">
+                <input type="file" accept="image/*" multiple onChange={addPhotos} hidden />
+                🖼️ {t("choosePhoto")}
+              </label>
+            </div>
           ) : (
             <div className="photo-grid">
               {previews.map((src, i) => (
@@ -97,10 +109,15 @@ export default function Report() {
                 </div>
               ))}
               {photos.length < 3 && (
-                <label className="photo-add">
-                  <input type="file" accept="image/*" capture="environment" multiple onChange={addPhotos} hidden />
-                  <Icon name="plus" size={26} />
-                </label>
+                <>
+                  <button type="button" className="photo-add" onClick={() => setCameraOpen(true)} title={t("tapToCapture")}>
+                    <Icon name="camera" size={24} />
+                  </button>
+                  <label className="photo-add" title={t("choosePhoto")}>
+                    <input type="file" accept="image/*" multiple onChange={addPhotos} hidden />
+                    <Icon name="plus" size={26} />
+                  </label>
+                </>
               )}
             </div>
           )}

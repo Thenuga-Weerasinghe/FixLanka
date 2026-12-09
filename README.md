@@ -22,7 +22,7 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
 
 | | Feature | How |
 | --- | --- | --- |
-| 📸 | Report in 3 taps | Photo → type or speak (Sinhala / Tamil / Singlish / English) → location |
+| 📸 | Report in 3 taps | Photo (live camera in the browser, phone or laptop webcam, or choose a file) → type or speak (Sinhala / Tamil / Singlish / English) → location |
 | 🧠 | AI understands it | Category, severity, size estimate, outline box on the photo, summary in 3 languages |
 | 🏢 | Routed automatically to 12 departments | Council, RDA, Provincial RDA, NWSDB, LECO/CEB, MOH (dengue), Irrigation, CEA, DMC, Railways, Traffic Police, with a fix deadline |
 | 🔁 | No duplicates | Same problem nearby joins the existing ticket ("I saw it too") |
@@ -116,6 +116,12 @@ Offices and their areas are in `app/seed.py`; new ones are added automatically o
 FastAPI · SQLAlchemy (SQLite, Postgres-ready) · Pillow · React 18 + Vite · Leaflet (OpenStreetMap tiles, no API key)
 
 ## Run it
+
+**Easiest (judges):** extract the folder and double-click **`Start FixLanka.bat`** (Windows) or
+**`Start FixLanka.command`** (Mac). It creates a Python environment, installs what it needs, and opens Chrome at
+`http://127.0.0.1:8000/` with sample data, in mock-AI mode (no key needed). See `OPEN ME FIRST.txt`.
+
+**For development:**
 
 ```bash
 git clone https://github.com/Thenuga-Weerasinghe/FixLanka.git

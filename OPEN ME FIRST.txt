@@ -1,0 +1,17 @@
+FixLanka - Local browser edition
+
+1. Extract the entire ZIP into a normal folder.
+2. Install Python 3.11 or later if needed: https://www.python.org/downloads/
+3. On Mac, double-click Start FixLanka.command (if blocked, open Terminal,
+   type bash followed by a space, drag the .command file into Terminal, press Enter).
+   On Windows, double-click Start FixLanka.bat.
+4. The first run needs internet to install Python packages. Chrome (or your
+   default browser) opens automatically when the local server is ready.
+5. Keep the terminal window open. The usual address is http://127.0.0.1:8000/.
+   If port 8000 is busy, the launcher prints the alternative address.
+
+Original app code and prebuilt frontend retained. Sample city data loads on
+first launch. No Gemini key required: AI operates in mock mode. Maps/fonts
+may need internet. For real AI and ADK, install the original requirements.txt
+in the .venv environment and configure .env with your Gemini API key.
+Do not expose this local demo to the public internet: it has demo credentials.

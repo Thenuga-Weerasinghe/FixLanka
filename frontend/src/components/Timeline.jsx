@@ -9,7 +9,7 @@ const LABEL = {
   created: "Reported", assigned: "Sent to office", merged: "Duplicate report merged", metoo: "Someone else saw it too",
   in_progress: "Work started", fix_submitted: "Officer uploaded a fix photo", fix_rejected: "AI rejected the fix",
   verified: "AI verified the fix", reopened: "Reopened by a citizen", escalated: "Escalated to the supervisor",
-  ai_override: "Officer corrected the AI",
+  ai_override: "Officer updated ticket",
   deadline_changed: "Deadline changed by the office",
 };
 

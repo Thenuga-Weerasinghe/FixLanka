@@ -207,7 +207,11 @@ async def extract_integrity(conversation: str, audio: Media | None) -> Integrity
     audio = prepare_audio(audio)
     if audio:
         parts.append(audio)
-    return await _generate(IntegrityExtraction, parts, system=prompts.INTEGRITY_SYSTEM, temperature=0.1)
+    try:
+        return await _generate(IntegrityExtraction, parts, system=prompts.INTEGRITY_SYSTEM, temperature=0.1)
+    except AIUnavailable as e:
+        log.warning("integrity AI unavailable, using mock fallback: %s", e)
+        return _mock_integrity(conversation, audio)
 
 
 async def write_complaint(body_name: str, code: str, facts: dict) -> ComplaintLetter:

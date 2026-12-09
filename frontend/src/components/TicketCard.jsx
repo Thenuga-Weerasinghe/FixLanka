@@ -1,7 +1,7 @@
 import { media } from "../api.js";
 import { useLang, useT } from "../i18n.js";
 import PhotoWithBox from "./PhotoWithBox.jsx";
-import { CatIcon, CategoryArt, Severity, StatusPill, statusColor, summaryIn, useTimeAgo } from "./bits.jsx";
+import { CatIcon, CategoryArt, Severity, StatusPill, fmtDate, statusColor, summaryIn, useTimeAgo } from "./bits.jsx";
 
 // Ticket in a list (compact) or as a full card with the photo and the AI outline.
 export default function TicketCard({ ticket, onOpen, compact, extra }) {
@@ -21,6 +21,7 @@ export default function TicketCard({ ticket, onOpen, compact, extra }) {
           <h3>{ticket.title}</h3>
           <div className="row gap wrap"><StatusPill ticket={ticket} />
             <span className="chip xs">👥 {ticket.report_count}</span>
+            {ticket.status !== "fixed" && ticket.deadline && <span className="chip xs">⏱️ {fmtDate(ticket.deadline)}</span>}
             {ticket.distance_m != null && <span className="chip xs">📍 {ticket.distance_m} m</span>}
           </div>
           {extra}
