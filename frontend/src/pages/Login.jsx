@@ -34,12 +34,12 @@ export default function Login({ next }) {
     <div className="login-wrap">
       <section className="panel login-card">
         <div className="login-lock"><Icon name="lock" size={30} /></div>
-        <span className="eyebrow">🔐 Staff portal</span>
-        <h1>Sign in to continue</h1>
+        <span className="eyebrow">Staff services</span>
+        <h1>Staff sign in</h1>
         <p className="muted small">Only authorised staff. Officers see their own office, investigators see their own agency. Every case opened is logged.</p>
         <form className="stack" onSubmit={(e) => { e.preventDefault(); signIn(); }}>
-          <input autoComplete="username" placeholder="Username" value={username} onChange={(e) => setUsername(e.target.value)} />
-          <input autoComplete="current-password" type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <label>Username<input autoComplete="username" placeholder="Enter username" value={username} onChange={(e) => setUsername(e.target.value)} /></label>
+          <label>Password<input autoComplete="current-password" type="password" placeholder="Enter password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
           <ErrorBox error={error} />
           <button className="btn primary big wide" disabled={busy || !username || !password}>{busy ? "Signing in…" : "Sign in"}</button>
         </form>
@@ -49,7 +49,7 @@ export default function Login({ next }) {
       {demo?.accounts?.length > 0 && (
         <section className="panel demo-accounts">
           <div className="row between wrap gap">
-            <h2>🎬 Demo accounts <span className="muted xs">(for judges)</span></h2>
+            <h2>Demo access <span className="muted xs">(preview only)</span></h2>
             <span className="chip mono">password: {demo.password}</span>
           </div>
           <p className="muted small">Tap one to sign in. Each department has its own account, so you can see that an officer can't open another office's tickets.</p>

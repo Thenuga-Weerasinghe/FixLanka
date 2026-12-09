@@ -4,7 +4,8 @@ import { useT } from "../i18n.js";
 import MapView from "../components/MapView.jsx";
 import { CATEGORY_COLOR, CatIcon, CountUp, ErrorBox, Icon, Spinner, fmtDate } from "../components/bits.jsx";
 
-const MEDAL = ["🥇", "🥈", "🥉"];
+const MEDAL_PUBLIC = ["🥇", "🥈", "🥉"];
+const MEDAL_STAFF = ["01", "02", "03"];
 
 // #/city = public transparency dashboard. #/admin = the same plus escalations, sample data and
 // the investigators' Integrity list.
@@ -42,7 +43,7 @@ export default function Admin({ publicView = false }) {
       <div className="row between wrap gap">
         <div>
           <span className="eyebrow">{publicView ? "Open data · updated live" : "Supervisor & admin"}</span>
-          <h1>📊 {t("transparency")}</h1>
+          <h1>{publicView ? <>📊 {t("transparency")}</> : "Administration dashboard"}</h1>
         </div>
         {publicView ? <a className="btn ghost" href="#/">← Citizen app</a> : <a className="btn ghost" href="#/city">Public view ↗</a>}
       </div>
@@ -59,7 +60,7 @@ export default function Admin({ publicView = false }) {
 
       <div className="grid-2">
         <section className="panel">
-          <h2>🗺️ Every problem on the map</h2>
+          <h2>{publicView ? "🗺️ Every problem on the map" : "Service request map"}</h2>
           <MapView tickets={tickets} height={320} onPick={(tk) => { window.location.hash = `/ticket/${tk.code}`; }} />
         </section>
         <section className="panel">
@@ -83,12 +84,12 @@ export default function Admin({ publicView = false }) {
       </div>
 
       <section className="panel">
-        <h2>🏆 Which office fixes fastest?</h2>
+        <h2>{publicView ? "🏆 Which office fixes fastest?" : "Office performance"}</h2>
         {!board ? <Spinner /> : (
           <ul className="leader">
             {board.map((r, i) => (
               <li key={r.office}>
-                <span className="medal">{r.fix_rate != null ? MEDAL[i] || `#${i + 1}` : "–"}</span>
+                <span className="medal">{r.fix_rate != null ? (publicView ? MEDAL_PUBLIC : MEDAL_STAFF)[i] || `#${i + 1}` : "–"}</span>
                 <div className="lead-main">
                   <div><strong>{r.office}</strong><div className="muted xs">{r.total} tickets · {r.escalated} escalated{r.deadline_changes ? ` · ${r.deadline_changes} deadline change${r.deadline_changes > 1 ? "s" : ""}` : ""}</div></div>
                   <div className="lead-bar"><span style={{ width: `${Math.round((r.fix_rate || 0) * 100)}%` }} /></div>
@@ -115,7 +116,7 @@ export default function Admin({ publicView = false }) {
               </button>
             </section>
             <section className="panel">
-              <h2>🧪 Demo data</h2>
+              <h2>Demo data</h2>
               <p className="muted">Fill the map and dashboard with 20 sample problems across all 12 departments (marked "sample data" in their timelines). Create the tickets you show live with real photos.</p>
               <div className="row gap wrap">
                 <button className="btn ghost" disabled={!!busy} onClick={() => doit("seed", api.seedDemo, (r) => setMsg(`Added ${r.added} sample tickets.`))}>+ Add sample city data</button>

@@ -93,7 +93,7 @@ function HotspotMap({ hotspots, cases, focus }) {
       L.marker([c.lat, c.lng], { icon }).addTo(layer.current).bindTooltip(`${c.case_code} · ${BODY[c.body]?.label}`, { direction: "top" });
       pts.push([c.lat, c.lng]);
     });
-    if (pts.length) map.current.fitBounds(pts, { padding: [60, 60], maxZoom: 16 });
+    if (pts.length) map.current.fitBounds(pts, { padding: [60, 60], maxZoom: 16, animate: false });
   }, [hotspots, cases]);
   useEffect(() => { if (focus) map.current.flyTo([focus.lat, focus.lng], 17, { duration: 0.8 }); }, [focus]);
   return <div ref={el} className="map" style={{ height: 420 }} />;
@@ -132,9 +132,9 @@ export default function Investigator() {
     <div className="stack">
       <div className="officer-head">
         <div>
-          <span className="eyebrow">🕵️ Investigators only · never public</span>
+          <span className="eyebrow">Restricted · Investigator workspace</span>
           <h1>{me?.agency === "pnb" ? "Narcotics intelligence" : me?.agency === "npc" ? "Police conduct complaints" : "Bribery & corruption complaints"}</h1>
-          <p className="small">🏛️ {me?.agency_name} · signed in as <b className="mono">{me?.username}</b></p>
+          <p className="small">{me?.agency_name} · signed in as <b className="mono">{me?.username}</b></p>
           <p className="muted small">Anonymous reports, grouped by AI into patterns. A pattern is a reason to look, never proof.</p>
         </div>
       </div>
@@ -142,13 +142,13 @@ export default function Investigator() {
         <div className="kpi violet"><b><CountUp value={cases.length} /></b><span>Cases for your agency</span></div>
         {me?.agency === "pnb" ? (
           <>
-            <div className="kpi bad"><b><CountUp value={hot} /></b><span>🔥 Drug hotspots</span></div>
-            <div className="kpi bad"><b><CountUp value={schools} /></b><span>🏫 Patterns near schools</span></div>
+            <div className="kpi bad"><b><CountUp value={hot} /></b><span>Drug hotspots</span></div>
+            <div className="kpi bad"><b><CountUp value={schools} /></b><span>Patterns near schools</span></div>
             <div className="kpi info"><b><CountUp value={cases.filter((c) => c.near_school).length} /></b><span>Reports near schools</span></div>
           </>
         ) : (
           <>
-            <div className="kpi brand"><b><CountUp value={pat.badge_patterns.length} /></b><span>👮 Repeat badge numbers</span></div>
+            <div className="kpi brand"><b><CountUp value={pat.badge_patterns.length} /></b><span>Repeat badge numbers</span></div>
             <div className="kpi info"><b><CountUp value={cases.filter((c) => c.status === "sent").length} /></b><span>Received</span></div>
             <div className="kpi ok"><b><CountUp value={cases.filter((c) => c.anonymity === "anonymous").length} /></b><span>Fully anonymous</span></div>
           </>
@@ -166,15 +166,15 @@ export default function Investigator() {
         </section>
         <div className="stack">
           {me?.agency === "pnb" && <section className="panel">
-            <h2>🔥 Drug activity patterns</h2>
+            <h2>Drug activity patterns</h2>
             {pat.hotspots.filter((h) => h.reports > 1).length === 0 && <p className="muted">No area has more than one report yet.</p>}
             {pat.hotspots.filter((h) => h.reports > 1).map((h, i) => (
               <button key={i} className={`hotspot-card ${h.level}`} onClick={() => setFocus({ ...h, k: Date.now() })}>
                 <div className="row between">
-                  <strong>{h.level === "hotspot" ? "🔥 HOTSPOT" : "⚠️ PATTERN"} · {h.reports} separate reports</strong>
+                  <strong>{h.level === "hotspot" ? "HOTSPOT" : "PATTERN"} · {h.reports} separate reports</strong>
                   {h.near_school && <span className="pill crit">🏫 Near a school</span>}
                 </div>
-                {h.places.length > 0 && <p className="small">📍 {h.places.join(" · ")}</p>}
+                {h.places.length > 0 && <p className="small">Location: {h.places.join(" · ")}</p>}
                 {h.time_patterns.length > 0 && <p className="small muted">🕒 {h.time_patterns.join(" · ")}</p>}
                 <div className="pills">{h.drug_types.map((d) => <span key={d} className="pill">{d}</span>)}<span className="pill">latest {timeAgo(h.latest)}</span></div>
               </button>

@@ -69,7 +69,8 @@ function StaffNav({ route, user }) {
   );
   return (
     <nav className="staffnav">
-      {user && item("staff", "lock", "Portal")}
+      {item("staff", "home", "Staff portal")}
+      {!user && <a href="#/login"><Icon name="lock" size={18} /> Sign in</a>}
       {user && item("officer", "list", "Officer")}
       {user && item("admin", "chart", "Admin")}
       {user && item("investigator", "shield", "Investigator")}
@@ -145,13 +146,13 @@ export default function App() {
     case "officer": page = <Officer />; break;
     case "investigator": page = <Investigator />; break;
     case "about": page = <About />; break;
-    case "staff": page = <Staff />; break;
+    case "staff": page = <Staff user={user} />; break;
     case "admin": case "city": page = <Admin publicView={route[0] === "city"} />; break;
     default: page = <Home />;
   }
 
   // Staff pages need the right sign-in. The server checks too; this just shows the right screen.
-  if (PAGE_ROLES[route[0]] || route[0] === "login") {
+  if ((PAGE_ROLES[route[0]] && route[0] !== "staff") || route[0] === "login") {
     if (!user) page = <Login next={route[0] === "login" ? "" : route.join("/")} />;
     else if (route[0] === "login") page = <Staff user={user} />;
     else if (!PAGE_ROLES[route[0]].includes(user.role)) page = <NoAccess user={user} />;
@@ -185,6 +186,7 @@ export default function App() {
         <Drawer open={menuOpen} onClose={() => setMenuOpen(false)} staff={staff} />
         <main className={fullBleed ? "bleed" : ["", "city", "about"].includes(route[0] || "") ? "wide" : ""}>{page}</main>
         {!staff && <TabBar route={route} unread={unread} />}
+        {staff && <nav className="staff-mobile-nav" aria-label="Staff navigation"><a href="#/staff"><Icon name="home" size={16}/> Portal</a>{user ? <><a href={`#/${user.role}`}><Icon name="list" size={16}/> Workspace</a><button onClick={() => api.logout().then(() => go("/staff"))}>Sign out</button></> : <a href="#/login"><Icon name="lock" size={16}/> Sign in</a>}<a href="#/">Citizen app</a></nav>}
         <Toasts items={toasts} onClose={(id) => setToasts((o) => o.filter((x) => x.id !== id))} />
       </div>
     </LangContext.Provider>

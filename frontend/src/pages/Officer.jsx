@@ -13,7 +13,12 @@ import {
 const ROAD_TYPES = ["national", "provincial", "local", "unknown", "not_road"];
 const STATUS_LABEL = { open: "Open", in_progress: "In progress", fixed: "Fixed ✓" };
 
-// Officer command center: KPIs, priority queue (list or map), ticket workbench, AI verdict.
+const OFFICER_CATEGORIES = {"roads": "Roads & footpaths", "garbage": "Waste management", "drains": "Drainage & manholes", "street_lights": "Street lighting", "water_leaks": "Water supply", "electricity": "Electrical infrastructure", "public_health": "Public health", "canals": "Waterways", "pollution": "Environmental pollution", "disaster": "Emergency hazards", "railway": "Rail infrastructure", "traffic": "Traffic management", "other": "Public facilities"};
+const categoryName = c => OFFICER_CATEGORIES[c] || "Other public services";
+const severityName = n => ["Not assessed", "Low", "Minor", "Moderate", "High", "Critical"][n] || "Not assessed";
+const officerTitle = t => ({"Manhole cover missing on footpath":"Missing manhole cover – footpath", "Garbage dumped near bus halt":"Illegal waste dumping near bus stop", "Street light out at junction":"Streetlight outage at junction", "Bus halt roof is broken":"Damaged bus stop shelter roof", "Broken road edge near temple":"Damaged road edge near temple"}[t.title] || t.title);
+
+// Service request management: KPIs, priority queue (list or map), ticket workbench, AI verdict.
 export default function Officer() {
   const [offices, setOffices] = useState([]);
   const me = useStaff();
@@ -27,6 +32,8 @@ export default function Officer() {
   const [filter, setFilter] = useState("active");
   const [view, setView] = useState("list");
   const [error, setError] = useState(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("all");
 
   useEffect(() => { api.offices().then((o) => { setOffices(o); if (!officeId && o[0]) setOfficeId(String(o[0].id)); }).catch(setError); }, []); // eslint-disable-line
   const loadInbox = () => officeId && api.inbox(officeId).then(setInbox).catch(setError);
@@ -50,72 +57,18 @@ export default function Officer() {
     overdue: list.filter((t) => t.overdue && t.status !== "fixed").length,
     fixed: list.filter((t) => t.status === "fixed").length,
   };
-  const shown = useMemo(() => list.filter((t) =>
-    filter === "all" ? true : filter === "active" ? t.status !== "fixed" : filter === "overdue" ? t.overdue && t.status !== "fixed" : t.status === "fixed"), [list, filter]);
-
-  return (
-    <div className="officer">
-      <div className="officer-head">
-        <div>
-          <span className="eyebrow">Officer command center</span>
-          {locked ? <h1 className="office-name">{me.office}</h1> : (
-            <select className="office-select" value={officeId} onChange={(e) => setOfficeId(e.target.value)}>
-              {offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
-            </select>
-          )}
-        </div>
-        <div className="kpis wide">
-          <div className="kpi brand"><b><CountUp value={k.open} /></b><span>Open</span></div>
-          <div className="kpi info"><b><CountUp value={k.working} /></b><span>In progress</span></div>
-          <div className="kpi bad"><b><CountUp value={k.overdue} /></b><span>Overdue</span></div>
-          <div className="kpi ok"><b><CountUp value={k.fixed} /></b><span>Verified fixed</span></div>
-        </div>
-      </div>
-      <ErrorBox error={error} />
-      <div className="split">
-        <div className="queue panel">
-          <div className="row between wrap gap">
-            <div className="seg">
-              {[["active", "Active"], ["overdue", "Overdue"], ["fixed", "Fixed"], ["all", "All"]].map(([v, l]) => (
-                <button key={v} className={filter === v ? "on" : ""} onClick={() => setFilter(v)}>{l}</button>
-              ))}
-            </div>
-            <div className="seg">
-              <button className={view === "list" ? "on" : ""} onClick={() => setView("list")}><Icon name="list" size={16} /></button>
-              <button className={view === "map" ? "on" : ""} onClick={() => setView("map")}><Icon name="map" size={16} /></button>
-            </div>
-          </div>
-          {!inbox ? <Spinner /> : view === "map" ? (
-            <MapView tickets={shown} height={520} onPick={(t) => setSelected(t.code)} />
-          ) : shown.length === 0 ? <div className="empty"><span>🎉</span><p>Nothing here.</p></div> : (
-            <ul className="qlist">
-              {shown.map((t) => (
-                <li key={t.id} className={`${selected === t.code ? "sel" : ""}`} style={{ "--sc": statusColor(t) }} onClick={() => setSelected(t.code)}>
-                  <span className="prio" style={{ "--w": `${Math.min(100, t.priority)}%` }} />
-                  {t.before_photo_url ? <img className="thumb" src={media(t.before_photo_url)} alt="" /> : <CategoryArt category={t.category} small fixed={t.status === "fixed"} />}
-                  <div className="q-main">
-                    <div className="row between"><strong>{t.title}</strong><span className="mono xs muted">{t.code}</span></div>
-                    <div className="row gap wrap q-meta">
-                      <Severity value={t.severity} />
-                      <span>👥 {t.report_count}</span>
-                      <span className={t.overdue && t.status !== "fixed" ? "bad-text" : ""}>⏱ {t.status === "fixed" ? `fixed ${timeAgoShort(t.fixed_at)} ago` : fmtDate(t.deadline)}</span>
-                      <span className={`pill s-${t.status}`}><i />{STATUS_LABEL[t.status]}</span>
-                      {t.is_critical && t.status !== "fixed" && <span className="pill crit">CRITICAL</span>}
-                      {t.escalated && t.status !== "fixed" && <span className="pill warn">ESCALATED</span>}
-                    </div>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-        <div className="detail panel">
-          {selected ? <TicketWork key={selected} code={selected} offices={offices} onChange={loadInbox} />
-            : <div className="empty"><span>👈</span><p>Pick a ticket from the queue.</p></div>}
-        </div>
-      </div>
-    </div>
-  );
+  const shown = useMemo(() => list.filter(t => (filter === "all" || (filter === "active" ? t.status !== "fixed" : filter === "overdue" ? t.overdue && t.status !== "fixed" : t.status === "fixed")) && (category === "all" || t.category === category) && [t.title, officerTitle(t), t.code, categoryName(t.category)].join(" ").toLowerCase().includes(query.trim().toLowerCase())), [list, filter, category, query]);
+  const metrics = [["brand", "list", "Open requests", k.open], ["info", "gear", "In progress", k.working], ["bad", "bell", "Overdue", k.overdue], ["ok", "check", "Verified fixed", k.fixed]];
+  return <div className="officer officer-v2">
+    <div className="officer-breadcrumb"><a href="#/staff">Staff portal</a><span>/</span><span>Officer workspace</span></div>
+    <header className="officer-head"><div><span className="eyebrow">Municipal service operations</span><h1>Service requests</h1>{locked ? <p className="office-identity"><Icon name="building" size={17}/> {me.office}</p> : <select className="office-select" aria-label="Select office" value={officeId} onChange={e=>setOfficeId(e.target.value)}>{offices.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}</select>}</div><div className="officer-live"><i/> {inbox ? "Request queue updated" : "Loading requests"}</div></header>
+    <div className="kpis wide officer-metrics">{metrics.map(([tone,icon,label,value])=><div key={label} className={`kpi ${tone}`}><span className="metric-label">{label}</span><b><CountUp value={value}/></b><span className="metric-icon"><Icon name={icon} size={20}/></span></div>)}</div>
+    <ErrorBox error={error}/>
+    <div className="split"><section className="queue panel"><div className="queue-heading"><div><h2>Request queue</h2><p>{shown.length} {shown.length===1?"request":"requests"} displayed</p></div><div className="seg officer-view"><button aria-label="List view" className={view==="list"?"on":""} onClick={()=>setView("list")}><Icon name="list" size={17}/></button><button aria-label="Map view" className={view==="map"?"on":""} onClick={()=>setView("map")}><Icon name="map" size={17}/></button></div></div>
+      <div className="officer-search"><input aria-label="Search requests" placeholder="Search by title or request ID" value={query} onChange={e=>setQuery(e.target.value)}/><select aria-label="Filter category" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">All categories</option>{CATEGORIES.map(c=><option key={c} value={c}>{categoryName(c)}</option>)}</select></div>
+      <div className="seg officer-tabs">{[["active","Active"],["overdue","Overdue"],["fixed","Fixed"],["all","All"]].map(([v,l])=><button key={v} aria-pressed={filter===v} className={filter===v?"on":""} onClick={()=>setFilter(v)}>{l}</button>)}</div>
+      {!inbox?<Spinner/>:view==="map"?<MapView tickets={shown} height={520} onPick={t=>setSelected(t.code)}/>:shown.length===0?<div className="empty"><p>No requests match these filters.</p></div>:<ul className="qlist">{shown.map(t=><li key={t.id} className={selected===t.code?"sel":""}><button className="request-row" aria-pressed={selected===t.code} onClick={()=>{setSelected(t.code);if(window.innerWidth<=900)requestAnimationFrame(()=>document.querySelector(".officer-v2 .detail")?.scrollIntoView({behavior:"smooth",block:"start"}));}}><span className="request-icon" data-category={t.category}><CatIcon c={t.category} size={22}/></span><div className="q-main"><div className="request-category">{categoryName(t.category)} <span>{t.code}</span></div><strong>{officerTitle(t)}</strong><div className="q-meta"><span className={`severity-label severity-${t.severity}`}>{severityName(t.severity)} priority</span><span>{t.report_count} reports</span><span className={t.overdue&&t.status!=="fixed"?"bad-text":""}>{t.status==="fixed"?"Resolved":"Due "+fmtDate(t.deadline)}</span></div><div className="request-tags"><span className={`pill s-${t.status}`}><i/>{STATUS_LABEL[t.status]}</span>{t.escalated&&t.status!=="fixed"&&<span className="pill warn">Escalated</span>}{t.is_critical&&t.status!=="fixed"&&t.severity!==5&&<span className="pill crit">Critical</span>}</div></div><Icon name="arrow" size={16} className="request-arrow"/></button></li>)}</ul>}
+    </section><section className="detail panel"><div className="detail-label"><Icon name="list" size={17}/> Request details</div>{selected?<TicketWork key={selected} code={selected} offices={offices} onChange={loadInbox}/>:<div className="empty"><p>Select a request to view details.</p></div>}</section></div></div>;
 }
 
 function VerdictModal({ v, before, after, category, onClose }) {
@@ -130,10 +83,10 @@ function VerdictModal({ v, before, after, category, onClose }) {
         </div>
         <div className="row between gap">
           <div>
-            <span className="eyebrow">✨ Gemini verdict</span>
+            <span className="eyebrow">Gemini verdict</span>
             <p className="verdict-reason">{v.reason_en}</p>
             {v.reason_si && !v.reason_si.includes("mock") && <p className="muted" lang="si">{v.reason_si}</p>}
-            {ok && v.notified != null && <p className="ok-text">🔔 {v.notified} citizens notified</p>}
+            {ok && v.notified != null && <p className="ok-text">{v.notified} citizens notified</p>}
             {!ok && <p className="bad-text">The ticket stays open. Citizens are not notified.</p>}
           </div>
           <ConfidenceRing value={v.confidence} label="confidence" />
@@ -192,28 +145,28 @@ function TicketWork({ code, offices, onChange }) {
       <div className="row between gap">
         <div>
           <span className="mono muted xs">{t.code} · {t.lat.toFixed(5)}, {t.lng.toFixed(5)}</span>
-          <h2><CatIcon c={t.category} /> {t.title}</h2>
+          <div className="request-category">{categoryName(t.category)}</div><h2>{officerTitle(t)}</h2>
         </div>
         <span className={`pill s-${t.status}`}><i />{STATUS_LABEL[t.status]}</span>
       </div>
       <div className={`photos-compare ${t.after_photo_url ? "two" : ""}`}>
         {t.before_photo_url ? <PhotoWithBox src={t.before_photo_url} box={outline.box_2d} label="AI outline" caption="Before" />
-          : <CategoryArt category={t.category} />}
+          : <div className="request-no-photo"><Icon name="camera" size={25}/><strong>No initial photo attached</strong><span>Review the request description and location.</span></div>}
         {t.after_photo_url && <PhotoWithBox src={t.after_photo_url} caption="After (verified)" />}
       </div>
       <div className="ai-panel inner">
         <div className="ai-head">
           <div>
-            <span className="eyebrow">✨ Gemini analysis</span>
+            <span className="eyebrow">AI-assisted assessment</span>
             <p>{t.summary.en}</p>
             {t.summary.si && !t.summary.si.startsWith("[MOCK]") && <p className="muted" lang="si">{t.summary.si}</p>}
           </div>
           <ConfidenceRing value={t.ai_confidence} label="confidence" />
         </div>
-        {outline.size_estimate && <p className="size">📏 <b>Size / repair estimate:</b> {outline.size_estimate}</p>}
+        {outline.size_estimate && <p className="size"><b>Size / repair estimate:</b> {outline.size_estimate}</p>}
         <dl className="ai-facts">
-          <div><dt>Severity</dt><dd><Severity value={t.severity} /> {t.severity}/5</dd></div>
-          <div><dt>Reports</dt><dd>👥 {t.report_count}</dd></div>
+          <div><dt>Severity</dt><dd><span className={`severity-label severity-${t.severity}`}>{severityName(t.severity)} · {t.severity}/5</span></dd></div>
+          <div><dt>Reports</dt><dd>Reports: {t.report_count}</dd></div>
           <div><dt>Deadline {t.deadline_changes > 0 && <span className="muted">· changed {t.deadline_changes}×</span>}</dt>
             <dd className={t.overdue && t.status !== "fixed" ? "bad-text" : ""}>
               {fmtDate(t.deadline)}
@@ -225,7 +178,7 @@ function TicketWork({ code, offices, onChange }) {
 
       {dl && (
         <section className="deadline-box">
-          <h3>📅 Set the repair deadline</h3>
+          <h3>Set repair deadline</h3>
           <p className="hint">The AI suggested a deadline from the severity. You know the real situation: set the date you can commit to.
             Citizens will see the new date and your reason on the timeline, and it goes into the audit log.</p>
           <div className="form-grid">
@@ -251,17 +204,17 @@ function TicketWork({ code, offices, onChange }) {
       {t.status !== "fixed" && (
         <section className="work">
           <div className="row gap wrap">
-            <span className="chip">👷 {me?.name}</span>
-            {t.status === "open" && <button className="btn ghost" disabled={busy} onClick={() => run(() => api.startWork(t.id, officer))}>🛠️ Start work</button>}
+            <span className="chip">Assigned: {me?.name}</span>
+            {t.status === "open" && <button className="btn ghost" disabled={busy} onClick={() => run(() => api.startWork(t.id, officer))}>Start work</button>}
           </div>
           <label className="drop">
             <input type="file" accept="image/*" capture="environment" hidden onChange={(e) => setPhoto(e.target.files[0] || null)} />
             {preview ? <img src={preview} alt="" /> : <><Icon name="camera" size={30} /><strong>Upload the AFTER photo</strong><small>The AI compares it with the citizen's photo</small></>}
           </label>
           <div className="seg">
-            <button className={where === "site" ? "on" : ""} onClick={() => setWhere("site")}>📍 At the problem</button>
-            <button className={where === "gps" ? "on" : ""} onClick={() => setWhere("gps")}>🛰 My GPS</button>
-            <button className={where === "far" ? "on" : ""} onClick={() => setWhere("far")}>🧪 Demo: 1 km away</button>
+            <button className={where === "site" ? "on" : ""} onClick={() => setWhere("site")}>At the problem</button>
+            <button className={where === "gps" ? "on" : ""} onClick={() => setWhere("gps")}>Use my GPS</button>
+            <button className={where === "far" ? "on" : ""} onClick={() => setWhere("far")}>Demo: 1 km away</button>
           </div>
           {busy ? <Spinner text="Gemini is comparing before and after…" /> : (
             <button className="btn primary wide big glow" onClick={submitFix}><Icon name="spark" size={18} /> Submit fix for AI verification</button>
@@ -271,9 +224,9 @@ function TicketWork({ code, offices, onChange }) {
 
       {edit && (
         <details className="sub-panel">
-          <summary>✏️ Correct the AI (human in the loop)</summary>
+          <summary>Review and correct classification</summary>
           <div className="form-grid">
-            <label>Category<select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></label>
+            <label>Category<select value={edit.category} onChange={(e) => setEdit({ ...edit, category: e.target.value })}>{CATEGORIES.map((c) => <option key={c} value={c}>{categoryName(c)}</option>)}</select></label>
             <label>Road type<select value={edit.road_type} onChange={(e) => setEdit({ ...edit, road_type: e.target.value })}>{ROAD_TYPES.map((c) => <option key={c}>{c}</option>)}</select></label>
             <label>Severity<select value={edit.severity} onChange={(e) => setEdit({ ...edit, severity: +e.target.value })}>{[1, 2, 3, 4, 5].map((s) => <option key={s}>{s}</option>)}</select></label>
             <label>Office<select value={edit.office_id || ""} onChange={(e) => setEdit({ ...edit, office_id: +e.target.value })}>{offices.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
@@ -283,7 +236,7 @@ function TicketWork({ code, offices, onChange }) {
       )}
 
       {t.status !== "fixed" && !t.escalated && (
-        <button className="link small" disabled={busy} onClick={() => run(() => api.makeOverdue(t.id))}>⏩ Demo: fast-forward, make this ticket overdue</button>
+        <button className="link small" disabled={busy} onClick={() => run(() => api.makeOverdue(t.id))}>Demo: mark ticket overdue</button>
       )}
 
       <details className="sub-panel" open>
