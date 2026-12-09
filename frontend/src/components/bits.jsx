@@ -7,8 +7,33 @@ export const CATEGORY_ICON = {
   roads: "🛣️", garbage: "🗑️", drains: "🌊", street_lights: "💡", water_leaks: "🚰", other: "🏛️",
 };
 export const CATEGORY_COLOR = {
-  roads: "#f5a524", garbage: "#a3e635", drains: "#38bdf8", street_lights: "#facc15", water_leaks: "#22d3ee", other: "#c084fc",
+  roads: "#c2410c", garbage: "#4d7c0f", drains: "#0e7490", street_lights: "#b45309", water_leaks: "#0369a1", other: "#6d28d9",
 };
+
+// Hand-drawn line icons (from the Lovable "Monsoon Paper" design), shared by the UI and map markers.
+const CAT_PATHS = {
+  roads: "M3 7h18M3 18h18M6 12c2-3 10-3 12 0s-2 4-6 4-8-1-6-4ZM5 3l1 2m12-2-1 2M4 21l1-2m14 2-1-2",
+  garbage: "M9 3h6l-1 4 4 4 2 8c0 2-16 2-16 0l2-8 4-4-1-4ZM9 7h6M9 12l-1 5m7-5 1 5",
+  drains: "M3 5h18v13H3V5Zm4 3v7m5-7v7m5-7v7M3 21c3-2 5 2 8 0s5 2 10 0",
+  street_lights: "M10 21V5c0-3 8-3 8 0v2M14 7h8l-2 4h-4l-2-4ZM6 21h8M15 15l-2 2m7-2 2 2",
+  water_leaks: "M12 2S4 11 4 16a8 8 0 0 0 16 0c0-5-8-14-8-14ZM8 15c-1 3 1 5 3 5",
+  other: "M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0ZM9 10a3 3 0 1 0 6 0 3 3 0 1 0-6 0",
+};
+export const catSvg = (c) =>
+  `<svg class="cat-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${CAT_PATHS[c] || CAT_PATHS.other}"/></svg>`;
+export function CatIcon({ c, size }) {
+  return (
+    <svg className="cat-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden="true" style={size ? { width: size, height: size } : undefined}>
+      <path d={CAT_PATHS[c] || CAT_PATHS.other} />
+    </svg>
+  );
+}
+
+// Round rubber ink stamp ("AI VERIFIED", "NOT FIXED").
+export function InkStamp({ children, tone = "", big = false }) {
+  return <em className={`ink-stamp ${tone} ${big ? "big" : ""}`}>{children}</em>;
+}
 export const CATEGORIES = ["roads", "garbage", "drains", "street_lights", "water_leaks", "other"];
 
 export function statusColor(t) {
@@ -170,7 +195,7 @@ export function CategoryArt({ category, fixed, small }) {
   const c = CATEGORY_COLOR[category] || "#f5a524";
   return (
     <div className={`cat-art ${small ? "small" : ""}`} style={{ "--c": c }}>
-      <span>{CATEGORY_ICON[category] || "•"}</span>
+      <CatIcon c={category} />
       {fixed && <em className="stamp-mini">✓</em>}
     </div>
   );

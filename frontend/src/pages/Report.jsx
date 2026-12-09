@@ -5,7 +5,7 @@ import LocationPicker from "../components/LocationPicker.jsx";
 import VoiceRecorder from "../components/VoiceRecorder.jsx";
 import PhotoWithBox from "../components/PhotoWithBox.jsx";
 import {
-  CATEGORIES, CATEGORY_ICON, ConfidenceRing, ErrorBox, Icon, Severity, StatusPill, fmtDate, summaryIn,
+  CATEGORIES, CatIcon, ConfidenceRing, ErrorBox, Icon, Severity, StatusPill, fmtDate, summaryIn,
 } from "../components/bits.jsx";
 import { useLang } from "../i18n.js";
 
@@ -114,7 +114,7 @@ export default function Report() {
           <div className="quick">
             {CATEGORIES.map((c) => (
               <button type="button" key={c} className="chip btn-chip" onClick={() => setText((x) => (x ? `${x}. ` : "") + QUICK[c])}>
-                {CATEGORY_ICON[c]} {t(`cat_${c}`)}
+                <CatIcon c={c} /> {t(`cat_${c}`)}
               </button>
             ))}
           </div>
@@ -153,6 +153,7 @@ function Scanning({ photo }) {
     <div className="scanning stack">
       <div className="scan-frame">
         {photo ? <img src={photo} alt="" /> : <div className="scan-empty"><Icon name="mic" size={56} /></div>}
+        {photo && <div className="lens" style={{ backgroundImage: `url(${photo})` }} />}
         <div className="scan-line" />
         <div className="scan-grid" />
         <span className="corner tl" /><span className="corner tr" /><span className="corner bl" /><span className="corner br" />
@@ -225,7 +226,7 @@ function ReportResult({ result, onAgain }) {
           <p className="summary big">{summaryIn(ticket, lang)}</p>
           {ticket.ai_outline?.size_estimate && <p className="size">📏 <b>{t("size")}:</b> {ticket.ai_outline.size_estimate}</p>}
           <dl className="ai-facts">
-            <div><dt>{t("aiCategory")}</dt><dd>{CATEGORY_ICON[ticket.category]} {t(`cat_${ticket.category}`)}</dd></div>
+            <div><dt>{t("aiCategory")}</dt><dd><CatIcon c={ticket.category} /> {t(`cat_${ticket.category}`)}</dd></div>
             <div><dt>{t("aiSeverity")}</dt><dd><Severity value={ticket.severity} /> {ticket.severity}/5</dd></div>
             <div><dt>{t("office")}</dt><dd>🏢 {ticket.office?.name}</dd></div>
             <div><dt>{t("deadline")}</dt><dd>⏱️ {fmtDate(ticket.deadline)}</dd></div>

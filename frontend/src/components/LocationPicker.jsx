@@ -17,7 +17,7 @@ export default function LocationPicker({ value, onChange, height = 220 }) {
   useEffect(() => {
     const start = value || DEMO_LOCATION;
     map.current = L.map(el.current, { zoomControl: true }).setView([start.lat, start.lng], 17);
-    L.tileLayer(TILE_URL, { maxZoom: 20, subdomains: "abcd", attribution: TILE_ATTR }).addTo(map.current);
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(map.current);
     marker.current = L.marker([start.lat, start.lng], { draggable: true, icon: pin }).addTo(map.current);
     marker.current.on("dragend", () => {
       const p = marker.current.getLatLng();

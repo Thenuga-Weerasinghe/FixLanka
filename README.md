@@ -15,6 +15,7 @@ Built for **DevFest Sri Lanka 2026 · AI Kasthiram** (Track 1: Government Digita
   <img src="docs/screenshots/ai-scan.png" width="230" alt="AI scanning a report" />
   <img src="docs/screenshots/ticket.png" width="230" alt="Fixed ticket" />
 </p>
+<img src="docs/screenshots/home-desktop.png" width="700" alt="Home on a laptop" />
 <img src="docs/screenshots/officer-verdict.png" width="700" alt="Officer: AI verifies the fix" />
 
 ## Features
@@ -85,11 +86,12 @@ and **every anonymous case an investigator opens** goes into the audit log (Admi
 | **Gemini API** (`google-genai`) | Understanding reports (image + audio + text), blurring regions, duplicate check, fix verification, letters, Integrity interview |
 | **Google ADK** | Escalation agent with two tools (find overdue tickets, escalate one) |
 | **Google Antigravity** | Development environment |
+| **Lovable** | Visual design direction ("Monsoon Paper": paper palette, serif type, stamp cards, line icons) |
 | **Claude** (Anthropic) | Coding assistant for code and documentation |
 
 ## Tech stack
 
-FastAPI · SQLAlchemy (SQLite, Postgres-ready) · Pillow · React 18 + Vite · Leaflet (CARTO dark tiles)
+FastAPI · SQLAlchemy (SQLite, Postgres-ready) · Pillow · React 18 + Vite · Leaflet (OpenStreetMap tiles, no API key)
 
 ## Run it
 

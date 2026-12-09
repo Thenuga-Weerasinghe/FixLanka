@@ -26,7 +26,7 @@ function HotspotMap({ hotspots, cases, focus }) {
   const layer = useRef(null);
   useEffect(() => {
     map.current = L.map(el.current, { zoomControl: true }).setView([DEMO_LOCATION.lat, DEMO_LOCATION.lng], 15);
-    L.tileLayer(TILE_URL, { maxZoom: 20, subdomains: "abcd", attribution: TILE_ATTR }).addTo(map.current);
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     return () => map.current.remove();
   }, []);

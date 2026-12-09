@@ -1,16 +1,17 @@
 import { useEffect, useRef } from "react";
 import L from "leaflet";
-import { CATEGORY_ICON, statusColor } from "./bits.jsx";
+import { catSvg, statusColor } from "./bits.jsx";
 
-export const TILE_URL = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-export const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> © <a href="https://carto.com/attributions">CARTO</a>';
+// OpenStreetMap tiles: no API key needed (CARTO now requires one). Toned to "paper" in CSS.
+export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+export const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
 function marker(t) {
   const color = statusColor(t);
   const pulse = t.status !== "fixed" ? "pulse" : "";
   return L.divIcon({
     className: "tmark",
-    html: `<span class="tm ${pulse}" style="--mc:${color}"><b>${CATEGORY_ICON[t.category] || "•"}</b></span>`,
+    html: `<span class="tm ${pulse}" style="--mc:${color}">${catSvg(t.category)}</span>`,
     iconSize: [34, 34], iconAnchor: [17, 17],
   });
 }
@@ -25,7 +26,7 @@ export default function MapView({ tickets = [], center, zoom = 15, height = 260,
     map.current = L.map(el.current, {
       zoomControl: interactive, dragging: interactive, scrollWheelZoom: interactive, attributionControl: true,
     }).setView(center ? [center.lat, center.lng] : [6.9271, 79.8612], zoom);
-    L.tileLayer(TILE_URL, { maxZoom: 20, subdomains: "abcd", attribution: TILE_ATTR }).addTo(map.current);
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTR }).addTo(map.current);
     layer.current = L.layerGroup().addTo(map.current);
     return () => map.current.remove();
   }, []); // eslint-disable-line

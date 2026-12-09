@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, media } from "../api.js";
 import { useT } from "../i18n.js";
 import MapView from "../components/MapView.jsx";
-import { CATEGORY_COLOR, CATEGORY_ICON, CountUp, ErrorBox, Icon, Spinner, fmtDate } from "../components/bits.jsx";
+import { CATEGORY_COLOR, CatIcon, CountUp, ErrorBox, Icon, Spinner, fmtDate } from "../components/bits.jsx";
 
 const MEDAL = ["🥇", "🥈", "🥉"];
 
@@ -68,7 +68,7 @@ export default function Admin({ publicView = false }) {
             <ul className="bars">
               {stats.by_category.map((c) => (
                 <li key={c.category}>
-                  <span className="bar-label">{CATEGORY_ICON[c.category]} {t(`cat_${c.category}`)}</span>
+                  <span className="bar-label"><CatIcon c={c.category} /> {t(`cat_${c.category}`)}</span>
                   <span className="bar-track">
                     <span className="bar fixed" style={{ width: `${(c.fixed / maxCat) * 100}%`, background: CATEGORY_COLOR[c.category] }} />
                     <span className="bar open" style={{ width: `${(c.open / maxCat) * 100}%`, borderColor: CATEGORY_COLOR[c.category] }} />

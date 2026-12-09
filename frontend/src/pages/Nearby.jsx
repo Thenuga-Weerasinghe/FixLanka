@@ -3,7 +3,7 @@ import { DEMO_LOCATION, api } from "../api.js";
 import { useT } from "../i18n.js";
 import MapView from "../components/MapView.jsx";
 import TicketCard from "../components/TicketCard.jsx";
-import { CATEGORIES, CATEGORY_ICON, Skeleton } from "../components/bits.jsx";
+import { CATEGORIES, CatIcon, Skeleton } from "../components/bits.jsx";
 import { go } from "../router.js";
 
 // Citizen: full-screen dark map of the whole city with filters and a list sheet.
@@ -35,7 +35,7 @@ export default function Nearby() {
         <div className="map-filters">
           <button className={`chip ${!cat ? "on" : ""}`} onClick={() => setCat("")}>{t("all")}</button>
           {CATEGORIES.map((c) => (
-            <button key={c} className={`chip ${cat === c ? "on" : ""}`} onClick={() => setCat(cat === c ? "" : c)}>{CATEGORY_ICON[c]} {t(`cat_${c}`)}</button>
+            <button key={c} className={`chip ${cat === c ? "on" : ""}`} onClick={() => setCat(cat === c ? "" : c)}><CatIcon c={c} /> {t(`cat_${c}`)}</button>
           ))}
         </div>
         <div className="map-legend">

@@ -6,7 +6,7 @@ import PhotoWithBox from "../components/PhotoWithBox.jsx";
 import Timeline from "../components/Timeline.jsx";
 import MapView from "../components/MapView.jsx";
 import {
-  CATEGORIES, CATEGORY_ICON, CategoryArt, ConfidenceRing, CountUp, ErrorBox, Icon, Severity, Spinner, fmtDate, statusColor,
+  CATEGORIES, CatIcon, CategoryArt, ConfidenceRing, CountUp, ErrorBox, Icon, Severity, Spinner, fmtDate, statusColor,
   timeAgoShort,
 } from "../components/bits.jsx";
 
@@ -191,7 +191,7 @@ function TicketWork({ code, offices, onChange }) {
       <div className="row between gap">
         <div>
           <span className="mono muted xs">{t.code} · {t.lat.toFixed(5)}, {t.lng.toFixed(5)}</span>
-          <h2>{CATEGORY_ICON[t.category]} {t.title}</h2>
+          <h2><CatIcon c={t.category} /> {t.title}</h2>
         </div>
         <span className={`pill s-${t.status}`}><i />{STATUS_LABEL[t.status]}</span>
       </div>

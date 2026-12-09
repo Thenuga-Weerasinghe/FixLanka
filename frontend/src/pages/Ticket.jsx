@@ -5,7 +5,7 @@ import PhotoWithBox from "../components/PhotoWithBox.jsx";
 import Timeline from "../components/Timeline.jsx";
 import MapView from "../components/MapView.jsx";
 import {
-  BeforeAfter, CATEGORY_ICON, CategoryArt, ConfidenceRing, ErrorBox, Icon, Severity, Skeleton, StatusPill, Stepper,
+  BeforeAfter, CatIcon, InkStamp, CategoryArt, ConfidenceRing, ErrorBox, Icon, Severity, Skeleton, StatusPill, Stepper,
   fmtDate, summaryIn,
 } from "../components/bits.jsx";
 
@@ -35,7 +35,7 @@ export default function Ticket({ code }) {
     <div className="stack ticket-page">
       <div className="wiz-head">
         <a href="#/" className="icon-btn" aria-label={t("back")}><Icon name="back" size={20} /></a>
-        <span className="code big">{CATEGORY_ICON[ticket.category]} {ticket.code}</span>
+        <span className="code big"><CatIcon c={ticket.category} /> {ticket.code}</span>
         <StatusPill ticket={ticket} />
       </div>
 
@@ -49,7 +49,7 @@ export default function Ticket({ code }) {
         ) : ticket.before_photo_url ? (
           <PhotoWithBox src={ticket.before_photo_url} box={outline.box_2d} label={t("aiOutline")} />
         ) : <CategoryArt category={ticket.category} fixed={ticket.status === "fixed"} />}
-        {ticket.status === "fixed" && <em className="stamp big">{t("verified")} ✓</em>}
+        {ticket.status === "fixed" && <InkStamp big>AI<br />{t("verified")}<br />✓</InkStamp>}
       </div>
 
       <h1>{ticket.title}</h1>

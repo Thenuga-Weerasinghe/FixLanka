@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, media } from "../api.js";
 import { useT } from "../i18n.js";
 import MapView from "../components/MapView.jsx";
-import { CATEGORIES, CATEGORY_ICON, CategoryArt, CountUp, Icon, Skeleton, useTimeAgo } from "../components/bits.jsx";
+import { CATEGORIES, CatIcon, InkStamp, CategoryArt, CountUp, Icon, Skeleton, useTimeAgo } from "../components/bits.jsx";
 import { go } from "../router.js";
 
 const FEED_ICON = {
@@ -27,7 +27,7 @@ export default function Home() {
 
   const tot = stats?.totals;
   return (
-    <div className="home stack">
+    <div className="home bento stack">
       <section className="hero">
         <p className="eyebrow">{t("hello")} 👋</p>
         <h1 className="display">{t("tagline")}</h1>
@@ -40,7 +40,7 @@ export default function Home() {
           <span>{t("reportProblemSub")}</span>
         </div>
         <Icon name="arrow" size={22} className="cta-arrow" />
-        <div className="cta-cats">{CATEGORIES.map((c) => <span key={c}>{CATEGORY_ICON[c]}</span>)}</div>
+        <div className="cta-cats">{CATEGORIES.map((c) => <span key={c}><CatIcon c={c} /></span>)}</div>
       </a>
 
       <section className="panel pulse-panel">
@@ -61,8 +61,8 @@ export default function Home() {
       </section>
 
       {stats?.recent_fixed?.length > 0 && (
-        <section>
-          <div className="section-head"><h2>✨ {t("recentlyFixed")}</h2></div>
+        <section className="bento-fixed">
+          <div className="section-head"><h2>{t("recentlyFixed")}</h2></div>
           <div className="hscroll">
             {stats.recent_fixed.map((tk) => (
               <a key={tk.id} className="fixed-card" href={`#/ticket/${tk.code}`}>
@@ -71,7 +71,7 @@ export default function Home() {
                     <img src={media(tk.before_photo_url)} alt="" /><img src={media(tk.after_photo_url)} alt="" />
                   </div>
                 ) : <CategoryArt category={tk.category} fixed />}
-                <em className="stamp">{t("verified")} ✓</em>
+                <InkStamp>AI<br />{t("verified")}<br />✓</InkStamp>
                 <div className="fc-body"><strong>{tk.title}</strong><span>{ago(tk.fixed_at)}</span></div>
               </a>
             ))}
@@ -85,7 +85,7 @@ export default function Home() {
         <Icon name="arrow" size={20} />
       </a>
 
-      <section className="panel">
+      <section className="panel bento-feed">
         <div className="panel-head"><h2>{t("liveActivity")}</h2><span className="live"><i />{t("live")}</span></div>
         {!stats ? <><Skeleton h={46} /><Skeleton h={46} /><Skeleton h={46} /></> :
           stats.feed.length === 0 ? <p className="muted">{t("emptyCity")}</p> : (
@@ -93,7 +93,7 @@ export default function Home() {
               {stats.feed.slice(0, 8).map((f, i) => (
                 <li key={i} onClick={() => go(`/ticket/${f.code}`)} className={`f-${f.type}`}>
                   <span className="f-ic">{FEED_ICON[f.type] || "•"}</span>
-                  <div><strong>{t(`feed_${f.type}`)}</strong><span>{CATEGORY_ICON[f.category]} {f.title}</span></div>
+                  <div><strong>{t(`feed_${f.type}`)}</strong><span><CatIcon c={f.category} /> {f.title}</span></div>
                   <time>{ago(f.at)}</time>
                 </li>
               ))}

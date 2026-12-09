@@ -1,7 +1,7 @@
 import { media } from "../api.js";
 import { useLang, useT } from "../i18n.js";
 import PhotoWithBox from "./PhotoWithBox.jsx";
-import { CATEGORY_ICON, CategoryArt, Severity, StatusPill, statusColor, summaryIn, useTimeAgo } from "./bits.jsx";
+import { CatIcon, CategoryArt, Severity, StatusPill, statusColor, summaryIn, useTimeAgo } from "./bits.jsx";
 
 // Ticket in a list (compact) or as a full card with the photo and the AI outline.
 export default function TicketCard({ ticket, onOpen, compact, extra }) {
@@ -34,7 +34,7 @@ export default function TicketCard({ ticket, onOpen, compact, extra }) {
         ? <PhotoWithBox src={ticket.before_photo_url} box={outline.box_2d} label={t("aiOutline")} />
         : <CategoryArt category={ticket.category} fixed={ticket.status === "fixed"} />}
       <div className="tbody">
-        <div className="row between"><span className="code">{CATEGORY_ICON[ticket.category]} {ticket.code}</span><StatusPill ticket={ticket} /></div>
+        <div className="row between"><span className="code"><CatIcon c={ticket.category} /> {ticket.code}</span><StatusPill ticket={ticket} /></div>
         <h3>{ticket.title}</h3>
         <p className="summary">{summaryIn(ticket, lang)}</p>
         {outline.size_estimate && <p className="size">📏 <b>{t("size")}:</b> {outline.size_estimate}</p>}

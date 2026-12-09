@@ -174,7 +174,7 @@ export default function App() {
             )}
           </div>
         </header>
-        <main className={fullBleed ? "bleed" : ""}>{page}</main>
+        <main className={fullBleed ? "bleed" : ["", "city"].includes(route[0] || "") ? "wide" : ""}>{page}</main>
         {!staff && <TabBar route={route} unread={unread} />}
         <Toasts items={toasts} onClose={(id) => setToasts((o) => o.filter((x) => x.id !== id))} />
       </div>
