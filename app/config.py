@@ -11,7 +11,7 @@ class Settings(BaseSettings):
     # --- Google AI ---
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.5-flash"
-    gemini_fallback_models: str = "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-2.5-flash"
+    gemini_fallback_models: str = "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-3-flash-preview"
     gemini_retries: int = 3  # attempts per model, with 1 s, 2 s, 4 s waits
     # "auto" = mock when no API key is set, real Gemini when it is. "1" = always mock, "0" = always real.
     ai_mock: str = "auto"
