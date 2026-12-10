@@ -148,22 +148,29 @@ SAMPLE_PHOTOS = {
 }
 
 
-def _attach_photo(t: Ticket) -> None:
+def _attach_photo(t: Ticket) -> bool:
     name = SAMPLE_PHOTOS.get(t.title)
-    path = PHOTO_DIR / f"{name}.jpg" if name else None
-    if path and path.exists():
-        t.before_photo = save_photo(path.read_bytes())
+    if not name:
+        return False
+    changed = False
+    before, after = PHOTO_DIR / f"{name}.jpg", PHOTO_DIR / f"{name}-after.jpg"
+    if not t.before_photo and before.exists():
+        t.before_photo = save_photo(before.read_bytes())
         for r in t.reports:
             if r.kind == "new":
                 r.photo_paths = [t.before_photo]
+        changed = True
+    if not t.after_photo and t.status == TicketStatus.FIXED and after.exists():
+        t.after_photo = save_photo(after.read_bytes())
+        changed = True
+    return changed
 
 
 def attach_sample_photos(db: Session) -> int:
     """Give photos to sample tickets created before the photos existed."""
     n = 0
-    for t in db.query(Ticket).filter(Ticket.before_photo.is_(None), Ticket.title.in_(SAMPLE_PHOTOS)).all():
-        if any((r.ai_json or {}).get("sample") for r in t.reports):
-            _attach_photo(t)
+    for t in db.query(Ticket).filter(Ticket.title.in_(SAMPLE_PHOTOS)).all():
+        if any((r.ai_json or {}).get("sample") for r in t.reports) and _attach_photo(t):
             n += 1
     if n:
         db.commit()
