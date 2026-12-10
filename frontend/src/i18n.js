@@ -8,9 +8,9 @@ export const LANGS = [
 
 const T = {
   tagline: {
-    en: "Snap it. We route it. AI proves it's fixed.",
-    si: "ඡායාරූපයක් ගන්න. අපි නිවැරදි කාර්යාලයට යවනවා. AI එකෙන් අලුත්වැඩියාව තහවුරු කරනවා.",
-    ta: "படம் எடுங்கள். சரியான அலுவலகத்துக்கு அனுப்புகிறோம். சரிசெய்யப்பட்டதை AI உறுதிப்படுத்தும்.",
+    en: "Be the reason it gets fixed.",
+    si: "එය නිවැරදි වීමට හේතුව ඔබ වන්න.",
+    ta: "அது சரிசெய்யப்படுவதற்கு நீங்களே காரணமாகுங்கள்.",
   },
   reportProblem: { en: "Report a problem", si: "ගැටලුවක් වාර්තා කරන්න", ta: "பிரச்சினையைப் புகாரளிக்கவும்" },
   reportProblemSub: {
@@ -101,7 +101,7 @@ const T = {
   tabMap: { en: "Map", si: "සිතියම", ta: "வரைபடம்" },
   tabReport: { en: "Report", si: "වාර්තා", ta: "புகார்" },
   tabActivity: { en: "Activity", si: "ක්‍රියාකාරකම්", ta: "செயல்பாடு" },
-  tabSafe: { en: "Integrity", si: "අල්ලස්", ta: "லஞ்சம்" },
+  tabSafe: { en: "Integrity", si: "විෂමාචාර", ta: "லஞ்சம்" },
   step1: { en: "Photo", si: "ඡායාරූපය", ta: "படம்" },
   step2: { en: "Describe", si: "විස්තරය", ta: "விவரம்" },
   step3: { en: "Location", si: "ස්ථානය", ta: "இடம்" },
