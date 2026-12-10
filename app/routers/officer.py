@@ -1,4 +1,5 @@
 """Officer and admin endpoints."""
+import logging
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -6,6 +7,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..ai.schemas import Category, RoadType
+from ..config import get_settings
 from ..db import get_db
 from ..models import Office, StaffUser, Ticket, TicketEvent, TicketStatus
 from ..services import auth
@@ -13,6 +15,9 @@ from ..services import demo, escalation, pipeline
 from ..services.routing import deadline_for
 from ..services.notify import notify_ticket
 from ..services.serialize import ticket_json
+
+log = logging.getLogger("civic.officer")
+settings = get_settings()
 
 MAX_DEADLINE_DAYS = 90
 
@@ -152,9 +157,13 @@ def set_deadline(ticket_id: int, body: DeadlineBody, db: Session = Depends(get_d
 async def run_escalations(use_agent: bool = False, db: Session = Depends(get_db),
                           user: StaffUser = Depends(auth.require("admin"))):
     """Escalate every overdue ticket. use_agent=true runs the Google ADK agent (needs GEMINI_API_KEY)."""
-    if use_agent:
+    if use_agent and not settings.use_mock:
         from ..ai.agents import run_escalation_agent
-        return {"mode": "adk_agent", "summary": await run_escalation_agent()}
+        try:
+            return {"mode": "adk_agent", "summary": await run_escalation_agent()}
+        except Exception as e:
+            log.warning("ADK agent failed, escalating directly: %s", e)
+            db.expire_all()
     return {"mode": "direct", "escalated": await escalation.run_escalations(db)}
 
 
