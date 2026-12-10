@@ -39,8 +39,13 @@ app.include_router(public.router)
 
 
 @app.get("/api/health", tags=["meta"])
-def health():
-    return {"ok": True, "ai_mode": "mock" if settings.use_mock else "gemini", "model": settings.gemini_model}
+async def health(probe: bool = False):
+    from .ai import gemini
+    out = {"ok": True, "ai_mode": "mock" if settings.use_mock else "gemini", "model": settings.gemini_model,
+           "last_ai_error": gemini.LAST_ERROR or None}
+    if probe and not settings.use_mock:
+        out["probe"] = await gemini.probe()
+    return out
 
 
 # built frontend; keep this mount last

@@ -63,6 +63,28 @@ class AIUnavailable(Exception):
     pass
 
 
+LAST_ERROR: dict = {}
+
+
+def _remember_error(model: str, e: Exception) -> None:
+    from datetime import datetime, timezone
+    LAST_ERROR.update(model=model, code=getattr(e, "code", None), error=f"{type(e).__name__}: {e}"[:300],
+                      at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
+
+
+async def probe() -> list[dict]:
+    """One tiny request per model, to see which ones this key can use."""
+    out = []
+    for model in _models():
+        try:
+            r = await _get_client().aio.models.generate_content(model=model, contents="Reply with OK.")
+            out.append({"model": model, "ok": True, "reply": (r.text or "")[:20]})
+        except Exception as e:
+            out.append({"model": model, "ok": False, "code": getattr(e, "code", None),
+                        "error": f"{type(e).__name__}: {e}"[:300]})
+    return out
+
+
 def _models() -> list[str]:
     extra = [m.strip() for m in settings.gemini_fallback_models.split(",") if m.strip()]
     return list(dict.fromkeys([settings.gemini_model, *extra]))
@@ -98,6 +120,7 @@ async def _generate(schema: type[T], parts: list, system: str | None = None, tem
                 return schema.model_validate_json(resp.text)
             except Exception as e:
                 last_error = e
+                _remember_error(model, e)
                 code = getattr(e, "code", None)
                 if code == 404:  # model name not available for this key: try the next one
                     log.warning("model %s not found, skipping", model)
