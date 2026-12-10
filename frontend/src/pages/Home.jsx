@@ -112,9 +112,6 @@ export default function Home() {
         <div>{["119", "110", "1990", "117"].map((n) => <a key={n} href={`tel:${n}`}>{n}</a>)}</div>
       </div>
 
-      <p className="staff-links">
-        <a href="#/city">📊 {t("transparency")}</a>
-      </p>
     </div>
   );
 }
