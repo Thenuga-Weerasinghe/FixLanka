@@ -266,3 +266,14 @@ Show `res.emergency_numbers` as big call buttons (`tel:119`) when `status === "e
 - Login for officers and admins (the demo picks an office from a list).
 - Sending complaints and notifications automatically (today: in-app + optional Telegram; complaints are sent by the citizen).
 - Live video scanning (today the AI outlines the problem on the uploaded photo).
+
+## Deploy on Railway
+
+The repo has a `Dockerfile` and `railway.json`, so Railway builds it with no extra setup.
+
+1. Railway → **New Project → Deploy from GitHub repo** → pick this repo.
+2. **Variables:** add `GEMINI_API_KEY` (and optionally `STAFF_DEMO_PASSWORD`).
+3. **Volume:** attach one with mount path `/data` so the database and photos survive redeploys.
+4. **Settings → Networking → Generate Domain** to get the public `https://…up.railway.app` link.
+
+Health check: `/api/health` shows `ai_mode: gemini` when the key is picked up.

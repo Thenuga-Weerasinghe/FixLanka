@@ -1,0 +1,13 @@
+.git
+.env
+*.db
+storage/
+__pycache__/
+.pytest_cache/
+.venv/
+frontend/node_modules/
+frontend/src/
+docs/
+tests/
+*.bat
+*.command
