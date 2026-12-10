@@ -11,7 +11,7 @@ from .routers import auth as auth_router
 from .routers import citizen, integrity, officer, public
 from .models import Ticket
 from .services.auth import seed_staff
-from .services.demo import seed_sample_city
+from .services.demo import attach_sample_photos, seed_sample_city
 from .seed import seed_offices
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -24,6 +24,7 @@ with SessionLocal() as _db:
     seed_staff(_db)
     if settings.demo_auto_seed and not _db.query(Ticket).count():
         seed_sample_city(_db)
+    attach_sample_photos(_db)
 
 app = FastAPI(title="FixLanka API",
               description="Snap it. We route it. AI proves it's fixed.", version="0.1.0")

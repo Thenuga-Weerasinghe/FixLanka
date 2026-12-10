@@ -6,11 +6,13 @@ show in the video live, with real photos.
 """
 import secrets
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from sqlalchemy.orm import Session
 
 from ..models import (IntegrityCase, Notification, Office, Report, Subscription, Ticket, TicketEvent,
                       TicketStatus)
+from .privacy import save_photo
 from .routing import deadline_for, pick_office
 
 ACTOR = "sample data"
@@ -122,6 +124,52 @@ SAMPLES = [
 ]
 
 
+PHOTO_DIR = Path(__file__).resolve().parent.parent / "sample_photos"
+SAMPLE_PHOTOS = {
+    "Large pothole on main road": "pothole-main-road",
+    "Garbage dumped near bus halt": "garbage-bus-halt",
+    "Blocked drain floods the lane": "blocked-drain",
+    "Street light out at junction": "street-light-junction",
+    "Burst water pipe under footpath": "burst-pipe-footpath",
+    "Broken road edge near temple": "road-edge-temple",
+    "Overflowing bins at the market": "market-bins",
+    "Manhole cover missing on footpath": "manhole-cover",
+    "Pothole at the school gate": "pothole-school-gate",
+    "Street lights flickering on lane": "street-lights-lane",
+    "Water main leaking all day": "water-main-leak",
+    "Old tyres breeding dengue mosquitoes": "tyres-dengue",
+    "Blocked school roof gutter holds water": "roof-gutter",
+    "Leaning power pole with low wires": "leaning-power-pole",
+    "Canal choked with water hyacinth": "canal-hyacinth",
+    "Plastic burnt on empty land every evening": "plastic-burning",
+    "Fallen tree blocks half the road": "fallen-tree",
+    "Level crossing gate not closing": "level-crossing",
+    "Traffic lights dead at main junction": "traffic-lights",
+}
+
+
+def _attach_photo(t: Ticket) -> None:
+    name = SAMPLE_PHOTOS.get(t.title)
+    path = PHOTO_DIR / f"{name}.jpg" if name else None
+    if path and path.exists():
+        t.before_photo = save_photo(path.read_bytes())
+        for r in t.reports:
+            if r.kind == "new":
+                r.photo_paths = [t.before_photo]
+
+
+def attach_sample_photos(db: Session) -> int:
+    """Give photos to sample tickets created before the photos existed."""
+    n = 0
+    for t in db.query(Ticket).filter(Ticket.before_photo.is_(None), Ticket.title.in_(SAMPLE_PHOTOS)).all():
+        if any((r.ai_json or {}).get("sample") for r in t.reports):
+            _attach_photo(t)
+            n += 1
+    if n:
+        db.commit()
+    return n
+
+
 def _code(db: Session) -> str:
     while True:
         code = "LK-" + "".join(secrets.choice(_ALPHABET) for _ in range(5))
@@ -168,6 +216,8 @@ def seed_sample_city(db: Session) -> int:
                 events.append(("fix_rejected", t.fixed_at - timedelta(hours=20),
                                "The after photo shows the pothole is still there."))
             events.append(("verified", t.fixed_at, "The problem is gone in the after photo."))
+        db.flush()
+        _attach_photo(t)
         for typ, at, note in sorted(events, key=lambda e: e[1]):
             db.add(TicketEvent(ticket=t, type=typ, actor=ACTOR, note=note, created_at=at))
         added += 1
