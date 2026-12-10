@@ -1436,3 +1436,7 @@ body{font-size:15px;line-height:1.55;background:var(--bg);}
 .case-work .seg { flex-wrap: wrap; }
 .case-work .seg button { font-size: .76rem; padding: 6px 9px; }
 @media (max-width: 900px) { .case-work { grid-template-columns: 1fr; } }
+
+/* logo image */
+.logo img { display:block; width:100%; height:100%; object-fit:contain; }
+.logo { filter:none; }

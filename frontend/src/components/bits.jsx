@@ -91,15 +91,7 @@ export function Icon({ name, size = 22, stroke = 2, className = "" }) {
 export function Logo({ size = 30 }) {
   return (
     <span className="logo" style={{ width: size, height: size }}>
-      <svg viewBox="0 0 32 32" width={size} height={size}>
-        <defs>
-          <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#ffcf5c" /><stop offset="1" stopColor="#ff7a18" />
-          </linearGradient>
-        </defs>
-        <rect x="1" y="1" width="30" height="30" rx="9" fill="url(#lg)" />
-        <path d="M9 16.5 14 21l9-10" stroke="#0b1020" strokeWidth="3.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
+      <img src="/logo.png" width={size} height={size} alt="" />
     </span>
   );
 }
