@@ -22,8 +22,7 @@ def get_db():
 
 
 def add_missing_columns() -> None:
-    """Tiny migration for demo databases made by an older version: add new nullable columns.
-    (create_all makes new tables but never changes existing ones.)"""
+    # create_all() won't alter existing tables, so add new nullable columns by hand
     from sqlalchemy import inspect, text
     insp = inspect(engine)
     with engine.begin() as conn:

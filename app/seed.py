@@ -1,9 +1,4 @@
-"""Demo offices for one area.
-
-CHANGE THESE to your real demo area before recording: put each office's
-centre near where you'll film, and use the real office names.
-Coordinates below are placeholders around Colombo.
-"""
+"""Demo offices (placeholder coordinates around Colombo)."""
 from sqlalchemy.orm import Session
 
 from .models import Office
@@ -49,7 +44,7 @@ DEMO_OFFICES = [
 
 
 def seed_offices(db: Session) -> None:
-    """Add any demo office that isn't there yet (so older databases get the new departments)."""
+    """Insert offices that are missing (matched by name)."""
     have = {n for (n,) in db.query(Office.name).all()}
     new = [Office(**o) for o in DEMO_OFFICES if o["name"] not in have]
     if new:

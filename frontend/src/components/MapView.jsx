@@ -2,7 +2,6 @@ import { useEffect, useRef } from "react";
 import L from "leaflet";
 import { catSvg, statusColor } from "./bits.jsx";
 
-// OpenStreetMap tiles: no API key needed (CARTO now requires one). Toned to "paper" in CSS.
 export const TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 export const TILE_ATTR = '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
@@ -16,7 +15,6 @@ function marker(t) {
   });
 }
 
-// Dark map with a pulsing marker per ticket. Fits to the tickets unless a center is given.
 export default function MapView({ tickets = [], center, zoom = 15, height = 260, onPick, interactive = true, you }) {
   const el = useRef(null);
   const map = useRef(null);

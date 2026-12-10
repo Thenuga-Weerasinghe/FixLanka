@@ -1,4 +1,3 @@
-// Citizen screens in Sinhala, Tamil and English. Officer and admin screens are English.
 import { createContext, useContext } from "react";
 
 export const LANGS = [

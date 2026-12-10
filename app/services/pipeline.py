@@ -36,7 +36,6 @@ def _new_code(db: Session) -> str:
 
 
 async def _analyze(text: str, photos: list[Media], audio: Media | None, lat, lng) -> tuple[ReportAnalysis, bool]:
-    """Real Gemini, falling back to mock rules if the API fails, so the demo never dies."""
     try:
         return await gemini.analyze_report(text, photos, audio, lat, lng), False
     except Exception as e:
@@ -59,7 +58,7 @@ async def submit_report(db: Session, *, text: str, photos: list[bytes], audio: M
                     text=text, transcript=analysis.transcript, language=analysis.detected_language,
                     lat=lat, lng=lng, ai_json=ai)
 
-    # 1. Not a public problem -> reject with a pointer to the right channel. Nothing is stored but the text.
+    # not a public issue: reject
     if not analysis.is_public_issue and not analysis.is_emergency:
         report.kind = "rejected"
         db.add(report)
@@ -67,7 +66,6 @@ async def submit_report(db: Session, *, text: str, photos: list[bytes], audio: M
         return {"status": "rejected", "reporter_token": token, "message": analysis.reject_reason,
                 "redirects": REDIRECTS, "analysis": ai}
 
-    # 2. Blur faces and plates, strip EXIF, then store.
     stored = []
     for p in photos:
         clean, _ = await privacy.protect(p)
@@ -83,7 +81,7 @@ async def submit_report(db: Session, *, text: str, photos: list[bytes], audio: M
         return {"status": "emergency", "reporter_token": token, "analysis": ai,
                 "message": "This looks like an emergency. Call now.", **emergency}
 
-    # 3. Same problem already reported nearby? Merge instead of creating a second ticket.
+    # duplicate nearby -> merge
     nearby = []
     for t in db.query(Ticket).filter(Ticket.status.in_(TicketStatus.ACTIVE),
                                      Ticket.category == analysis.category.value).all():
@@ -114,7 +112,6 @@ async def submit_report(db: Session, *, text: str, photos: list[bytes], audio: M
                     "message": f"This problem is already reported ({t.report_count} reports). Priority raised.",
                     "follow_up_question": analysis.follow_up_question, "analysis": ai, **emergency}
 
-    # 4. New ticket, routed to the responsible office.
     office = pick_office(db, analysis.category.value, analysis.road_type.value, lat, lng)
     t = Ticket(code=_new_code(db), category=analysis.category.value, road_type=analysis.road_type.value,
                severity=max(1, min(5, analysis.severity)), is_critical=analysis.is_critical or analysis.is_emergency,
@@ -154,7 +151,6 @@ async def submit_fix(db: Session, ticket: Ticket, *, photo: bytes, lat: float | 
             verdict = await gemini.verify_fix(privacy.load_photo(ticket.before_photo), Media(clean, "image/jpeg"),
                                               ticket.category, ticket.summary_en, dist)
         except Exception as e:
-            # Don't record a rejection the AI never made: roll back and ask the officer to retry.
             log.exception("fix verification failed: %s", e)
             db.rollback()
             raise HTTPException(503, "The AI checker is busy right now. Nothing was saved, please try again "

@@ -10,10 +10,7 @@ class Settings(BaseSettings):
 
     # --- Google AI ---
     gemini_api_key: str = ""
-    # Any current Gemini model id works. Check https://ai.google.dev/gemini-api/docs/models
     gemini_model: str = "gemini-3.5-flash"
-    # Tried in order when the main model is overloaded (503) or rate-limited (429).
-    # Unknown model names are skipped automatically.
     gemini_fallback_models: str = "gemini-3.5-flash-lite,gemini-flash-lite-latest,gemini-2.5-flash"
     gemini_retries: int = 3  # attempts per model, with 1 s, 2 s, 4 s waits
     # "auto" = mock when no API key is set, real Gemini when it is. "1" = always mock, "0" = always real.
@@ -33,13 +30,9 @@ class Settings(BaseSettings):
     max_upload_mb: int = 8
 
     # --- Demo ---
-    # Fill an empty database with the sample city (20 problems + 7 Safe-report cases) on start.
-    # Set DEMO_AUTO_SEED=0 for a real deployment.
     demo_auto_seed: bool = True
 
     # --- Staff login ---
-    # Demo accounts are created on first start with this password. Change it, or set
-    # STAFF_DEMO_ACCOUNTS=0 to hide the one-click demo list on the login page.
     staff_demo_password: str = "fixlanka2026"
     staff_demo_accounts: bool = True
     staff_session_hours: int = 12

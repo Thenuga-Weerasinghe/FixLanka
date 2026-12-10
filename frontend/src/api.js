@@ -1,11 +1,9 @@
-// Every call to the backend goes through here.
-// Same server in production (FastAPI serves this app), Vite proxy in development.
 const BASE = import.meta.env.VITE_API_BASE || "";
 
 export const APP_NAME = "FixLanka"; // change the app name here
 export const DEMO_LOCATION = { lat: 6.9271, lng: 79.8612 }; // keep in sync with app/seed.py
 
-// ---- staff sign-in (citizens never log in) ----
+// staff sign-in (citizens never log in)
 const STAFF_KEY = "staff_session";
 export function getStaff() {
   try { return JSON.parse(localStorage.getItem(STAFF_KEY) || "null"); } catch { return null; }
@@ -42,7 +40,7 @@ async function request(path, { method = "GET", json, form } = {}) {
 
 export const media = (url) => (url && !url.startsWith("http") ? BASE + url : url);
 
-// ---- anonymous identity (no account) ----
+// anonymous identity (no account)
 export function getToken() {
   try { return localStorage.getItem("reporter_token") || ""; } catch { return ""; }
 }

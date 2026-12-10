@@ -7,8 +7,7 @@ import { CATEGORY_COLOR, CatIcon, CountUp, ErrorBox, Icon, Spinner, fmtDate } fr
 const MEDAL_PUBLIC = ["🥇", "🥈", "🥉"];
 const MEDAL_STAFF = ["01", "02", "03"];
 
-// #/city = public transparency dashboard. #/admin = the same plus escalations, sample data and
-// the investigators' Integrity list.
+// #/city (public) and #/admin share this page
 export default function Admin({ publicView = false }) {
   const t = useT();
   const [stats, setStats] = useState(null);

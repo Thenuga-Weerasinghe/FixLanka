@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n.js";
 
-// Live camera preview using getUserMedia so both desktop webcams and mobile cameras work.
 export default function CameraCapture({ onCapture, onClose }) {
   const t = useT();
   const videoRef = useRef(null);

@@ -1,8 +1,4 @@
-"""Database tables.
-
-A Report is one citizen's submission. A Ticket is the real-world problem.
-Several reports (duplicates, "me too") can point at one ticket.
-"""
+"""ORM models. Several Reports can point at one Ticket (duplicates / me too)."""
 from datetime import datetime, timezone
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text
@@ -72,7 +68,6 @@ class Ticket(Base):
 
     @property
     def priority(self) -> int:
-        """Higher = more urgent. Severity matters most; extra reports push it up."""
         return self.severity * 10 + min(self.report_count - 1, 10) * 3 + (50 if self.is_critical else 0)
 
 
@@ -113,7 +108,6 @@ class TicketEvent(Base):
 
 
 class Subscription(Base):
-    """Who wants to hear about fixes: a ticket, or an area around a point."""
     __tablename__ = "subscriptions"
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(String(64), index=True)
@@ -126,7 +120,6 @@ class Subscription(Base):
 
 
 class Notification(Base):
-    """In-app notifications. The web app polls GET /api/notifications?token=..."""
     __tablename__ = "notifications"
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(String(64), index=True)
@@ -153,10 +146,9 @@ class IntegrityCase(Base):
     status: Mapped[str] = mapped_column(String(20), default="interviewing")  # interviewing | ready | prepared | sent
     body: Mapped[str] = mapped_column(String(10), default="ciaboc")
     badge_key: Mapped[str] = mapped_column(String(40), default="", index=True)  # normalised badge no. for pattern flag
-    # Approximate place, rounded to ~110 m before saving so a report can't pinpoint the citizen's home.
+    # rounded to 3 dp (~110 m)
     lat: Mapped[float | None] = mapped_column(Float, nullable=True)
     lng: Mapped[float | None] = mapped_column(Float, nullable=True)
-    # What the investigators are doing with it (the reporter sees this with code + PIN):
     # received | investigating | closed_action | closed_insufficient | referred
     investigation: Mapped[str | None] = mapped_column(String(30), nullable=True)
     public_note: Mapped[str | None] = mapped_column(Text, nullable=True)  # short note the reporter can read
@@ -193,7 +185,6 @@ class StaffSession(Base):
 
 
 class AuditLog(Base):
-    """Who did what. Every time staff open an anonymous case, it is written here."""
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(primary_key=True)
     at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=lambda: datetime.now(timezone.utc))
@@ -205,8 +196,6 @@ class AuditLog(Base):
 
 
 class IntegrityMessage(Base):
-    """Anonymous two-way mailbox between investigators and the reporter.
-    The reporter reads and replies only with the case code + PIN; nobody learns who the other side is."""
     __tablename__ = "integrity_messages"
     id: Mapped[int] = mapped_column(primary_key=True)
     case_id: Mapped[int] = mapped_column(ForeignKey("integrity_cases.id"), index=True)

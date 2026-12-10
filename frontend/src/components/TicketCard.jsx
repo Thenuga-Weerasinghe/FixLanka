@@ -3,7 +3,6 @@ import { useLang, useT } from "../i18n.js";
 import PhotoWithBox from "./PhotoWithBox.jsx";
 import { CatIcon, CategoryArt, Severity, StatusPill, fmtDate, statusColor, summaryIn, useTimeAgo } from "./bits.jsx";
 
-// Ticket in a list (compact) or as a full card with the photo and the AI outline.
 export default function TicketCard({ ticket, onOpen, compact, extra }) {
   const t = useT();
   const { lang } = useLang();

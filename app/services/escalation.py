@@ -1,4 +1,4 @@
-"""Overdue tickets get a formal escalation letter to the office supervisor."""
+"""Escalation letters for overdue tickets."""
 from __future__ import annotations
 
 import logging

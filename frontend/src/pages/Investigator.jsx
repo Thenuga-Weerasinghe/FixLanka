@@ -18,7 +18,6 @@ const INV_OPTIONS = [
 ];
 const INV_LABEL = Object.fromEntries(INV_OPTIONS);
 
-// Investigator controls: status the reporter sees + the anonymous mailbox.
 function CaseWork({ d, onChange }) {
   const [status, setStatus] = useState(d.investigation || "received");
   const [note, setNote] = useState(d.public_note || "");
@@ -63,7 +62,6 @@ const LABELS = {
   amount_lkr: "Amount (Rs.)", date: "Date", official_type: "Official", vehicle_numbers: "Vehicles", witnesses: "Witnesses",
 };
 
-// Hotspot map: a soft circle per area (300 m) plus a glowing count badge.
 function HotspotMap({ hotspots, cases, focus }) {
   const el = useRef(null);
   const map = useRef(null);

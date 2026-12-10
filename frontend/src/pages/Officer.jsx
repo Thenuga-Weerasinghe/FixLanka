@@ -18,7 +18,6 @@ const categoryName = c => OFFICER_CATEGORIES[c] || "Other public services";
 const severityName = n => ["Not assessed", "Low", "Minor", "Moderate", "High", "Critical"][n] || "Not assessed";
 const officerTitle = t => ({"Manhole cover missing on footpath":"Missing manhole cover – footpath", "Garbage dumped near bus halt":"Illegal waste dumping near bus stop", "Street light out at junction":"Streetlight outage at junction", "Bus halt roof is broken":"Damaged bus stop shelter roof", "Broken road edge near temple":"Damaged road edge near temple"}[t.title] || t.title);
 
-// Service request management: KPIs, priority queue (list or map), ticket workbench, AI verdict.
 export default function Officer() {
   const [offices, setOffices] = useState([]);
   const me = useStaff();

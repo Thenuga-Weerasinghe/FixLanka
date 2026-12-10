@@ -1,4 +1,4 @@
-"""Turn DB rows into JSON for the apps. Public views never include reporter identity."""
+"""Row -> dict helpers."""
 from datetime import datetime, timezone
 
 from ..models import Ticket, TicketEvent
@@ -33,7 +33,6 @@ def event_json(e: TicketEvent) -> dict:
 
 
 def _outline(t: Ticket) -> dict | None:
-    """The AI's box around the problem in the BEFORE photo, plus its size estimate."""
     first = next((r for r in t.reports if r.kind == "new"), None)
     ai = (first.ai_json or {}) if first else {}
     box = ai.get("problem_box") or []

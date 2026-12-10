@@ -23,7 +23,7 @@ with SessionLocal() as _db:
     seed_offices(_db)
     seed_staff(_db)
     if settings.demo_auto_seed and not _db.query(Ticket).count():
-        seed_sample_city(_db)  # an empty app looks broken in a demo; samples are labelled "sample data"
+        seed_sample_city(_db)
 
 app = FastAPI(title="FixLanka API",
               description="Snap it. We route it. AI proves it's fixed.", version="0.1.0")
@@ -42,8 +42,7 @@ def health():
     return {"ok": True, "ai_mode": "mock" if settings.use_mock else "gemini", "model": settings.gemini_model}
 
 
-# The React app (frontend/dist, built with `npm run build`) is served at http://localhost:8000/
-# so the whole thing runs with one command. Must be mounted last: /api, /media and /docs win.
+# built frontend; keep this mount last
 FRONTEND = Path(__file__).resolve().parent.parent / "frontend" / "dist"
 if FRONTEND.exists():
     app.mount("/", StaticFiles(directory=FRONTEND, html=True), name="frontend")

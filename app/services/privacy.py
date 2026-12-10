@@ -1,7 +1,4 @@
-"""Privacy shield: blur faces and number plates, strip EXIF (GPS, device), shrink.
-
-Originals are only held in memory for the AI call. Only the cleaned copy is saved.
-"""
+"""Blur faces/plates, strip EXIF, resize. Originals are never written to disk."""
 import io
 import logging
 import uuid
@@ -31,7 +28,6 @@ def _to_jpeg(img: Image.Image) -> bytes:
 
 
 def normalize(data: bytes) -> bytes:
-    """Rotated, resized, EXIF-free JPEG (not blurred). Used for AI analysis, never stored."""
     return _to_jpeg(_clean(data))
 
 

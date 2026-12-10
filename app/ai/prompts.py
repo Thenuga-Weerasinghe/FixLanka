@@ -1,4 +1,4 @@
-"""All prompts in one place so Member 3 can tune them without touching code."""
+"""Prompts."""
 
 ANALYZE_SYSTEM = """You are the intake officer for a Sri Lankan public-problem reporting app.
 A citizen sends photos and/or a description (text or voice) in Sinhala, Tamil, English,

@@ -1,8 +1,7 @@
 import { useRef, useState } from "react";
 import { useT } from "../i18n.js";
 
-// Records in the browser and converts to 16 kHz mono WAV, which Gemini accepts directly
-// (so the server doesn't need ffmpeg). Falls back to the original recording if conversion fails.
+// converts to 16 kHz mono WAV in the browser; falls back to the raw recording
 async function toWav(blob) {
   const buf = await blob.arrayBuffer();
   const ctx = new (window.AudioContext || window.webkitAudioContext)();
@@ -39,7 +38,6 @@ export default function VoiceRecorder({ value, onChange, compact }) {
     setError("");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      // live level meter for the animated rings
       const ac = new (window.AudioContext || window.webkitAudioContext)();
       const an = ac.createAnalyser();
       an.fftSize = 256;

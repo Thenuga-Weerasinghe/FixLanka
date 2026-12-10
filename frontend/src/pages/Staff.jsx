@@ -13,7 +13,6 @@ const ROLES = [
     does: ["Department response times", "Repair verification outcomes", "Public service request map"] },
 ];
 
-// Separate public landing page; protected workspaces still enforce role permissions.
 export default function Staff({ user }) {
   const can = (r) => !user || r.page === "city" || PAGE_ROLES[r.page].includes(user.role);
   return <div className="staff-landing stack">

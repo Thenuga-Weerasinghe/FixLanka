@@ -226,7 +226,7 @@ SAMPLE_FOLLOW_UP = {
     4: ("investigating", "Officer identified from the badge number. Inquiry started.",
         [("investigator", "Do you remember roughly what time this happened?", 50)]),
 }
-# One sample anyone can open from "Track an existing case" (also written in the README for judges).
+# fixed demo case for the tracker
 DEMO_TRACK_CODE, DEMO_TRACK_PIN = "IC-DEMO1954", "246810"
 
 

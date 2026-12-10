@@ -6,7 +6,6 @@ import TicketCard from "../components/TicketCard.jsx";
 import { CATEGORIES, CatIcon, Skeleton } from "../components/bits.jsx";
 import { go } from "../router.js";
 
-// Citizen: full-screen dark map of the whole city with filters and a list sheet.
 export default function Nearby() {
   const t = useT();
   const [items, setItems] = useState(null);

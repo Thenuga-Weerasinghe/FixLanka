@@ -1,6 +1,6 @@
 import { media } from "../api.js";
 
-// Shows a photo with the AI's outline drawn on it. box = [ymin, xmin, ymax, xmax] on a 0-1000 scale.
+// box = [ymin, xmin, ymax, xmax], 0-1000
 export default function PhotoWithBox({ src, box, label, caption }) {
   if (!src) return null;
   const ok = Array.isArray(box) && box.length === 4 && box[2] > box[0] && box[3] > box[1];

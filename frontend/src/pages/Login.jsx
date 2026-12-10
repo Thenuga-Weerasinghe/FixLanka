@@ -10,7 +10,6 @@ const ROLE_INFO = {
   investigator: { icon: "shield", color: "var(--violet)", label: "Investigators", hint: "Only their own agency's anonymous cases" },
 };
 
-// Staff sign-in. `next` = the page they were trying to open.
 export default function Login({ next }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");

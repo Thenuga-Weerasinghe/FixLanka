@@ -1,8 +1,4 @@
-"""Endpoints for the officer dashboard and the supervisor/admin.
-
-Staff sign in at POST /api/auth/login. Officers only see and work on their own office's tickets;
-admins see every office. The office list and the scoreboard stay public (transparency).
-"""
+"""Officer and admin endpoints."""
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
@@ -38,7 +34,6 @@ def offices(db: Session = Depends(get_db)):
 @router.get("/offices/{office_id}/tickets")
 def office_tickets(office_id: int, status: str | None = None, db: Session = Depends(get_db),
                    user: StaffUser = Depends(auth.require("officer", "admin"))):
-    """Inbox for one office, most urgent first. Officers: their own office only."""
     auth.check_office(user, office_id)
     q = db.query(Ticket).filter(Ticket.office_id == office_id)
     if status:
@@ -73,8 +68,6 @@ def set_status(ticket_id: int, body: StatusBody, db: Session = Depends(get_db),
 async def submit_fix(ticket_id: int, photo: UploadFile = File(...), lat: float | None = Form(None),
                      lng: float | None = Form(None), note: str = Form(""),
                      db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("officer", "admin"))):
-    """Officer uploads the AFTER photo. The AI compares it with the BEFORE photo.
-    verdict: fixed -> ticket closed and everyone notified; otherwise it stays open."""
     t = _ticket(db, ticket_id)
     auth.check_ticket(user, t)
     out = await pipeline.submit_fix(db, t, photo=await photo.read(), lat=lat, lng=lng,
@@ -96,7 +89,6 @@ class OverrideBody(BaseModel):
 @router.patch("/tickets/{ticket_id}")
 def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db),
              user: StaffUser = Depends(auth.require("officer", "admin"))):
-    """Human in the loop: correct what the AI decided. Every change is logged."""
     t = _ticket(db, ticket_id)
     auth.check_ticket(user, t)
     changes = {}
@@ -117,7 +109,7 @@ def override(ticket_id: int, body: OverrideBody, db: Session = Depends(get_db),
     return ticket_json(t, with_events=True)
 
 
-# ---------------------------------------------------------------- admin / supervisor
+# admin / supervisor
 
 class DeadlineBody(BaseModel):
     deadline: datetime
@@ -127,9 +119,7 @@ class DeadlineBody(BaseModel):
 @router.post("/tickets/{ticket_id}/deadline", tags=["officer"])
 def set_deadline(ticket_id: int, body: DeadlineBody, db: Session = Depends(get_db),
                  user: StaffUser = Depends(auth.require("officer", "admin"))):
-    """The officer sets the repair deadline (the AI only suggests one from severity).
-    A reason is required, the change is shown on the public timeline, the reporters are told,
-    and it is written to the audit log, so deadlines can't be pushed back quietly."""
+    """Officer-set deadline; needs a reason and is audit-logged."""
     t = _ticket(db, ticket_id)
     auth.check_ticket(user, t)
     if t.status == TicketStatus.FIXED:
@@ -138,7 +128,7 @@ def set_deadline(ticket_id: int, body: DeadlineBody, db: Session = Depends(get_d
     if len(reason) < 5:
         raise HTTPException(422, "Give a short reason (at least 5 characters). Citizens will see it.")
     now = datetime.now(timezone.utc)
-    # Store in UTC (SQLite keeps no time zone): 5 pm Colombo time must not become 5 pm UTC.
+    # sqlite drops tz info, store as UTC
     new = (body.deadline if body.deadline.tzinfo else body.deadline.replace(tzinfo=timezone.utc)).astimezone(timezone.utc)
     created = escalation._aware(t.created_at)
     if new <= now + timedelta(hours=1):
@@ -171,7 +161,7 @@ async def run_escalations(use_agent: bool = False, db: Session = Depends(get_db)
 @router.post("/admin/demo/age/{ticket_id}", tags=["admin"])
 def demo_age(ticket_id: int, days: int = 8, db: Session = Depends(get_db),
              user: StaffUser = Depends(auth.require("officer", "admin"))):
-    """DEMO ONLY: move a ticket's dates back so it is overdue (the 'fast-forward 7 days' moment)."""
+    # demo helper
     t = _ticket(db, ticket_id)
     auth.check_ticket(user, t)
     shift = timedelta(days=days)
@@ -183,15 +173,13 @@ def demo_age(ticket_id: int, days: int = 8, db: Session = Depends(get_db),
 
 @router.post("/admin/demo/seed", tags=["admin"])
 def demo_seed(db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("admin"))):
-    """DEMO ONLY: add 20 sample tickets across all 12 departments, plus 7 sample Integrity cases (bribery, police,
-    drug reports forming a hotspot), so the map and dashboards aren't empty. All marked as sample data."""
+    # demo helper
     return {"added": demo.seed_sample_city(db)}
 
 
 @router.post("/admin/demo/reset", tags=["admin"])
 def demo_reset(confirm: str = "", db: Session = Depends(get_db), user: StaffUser = Depends(auth.require("admin"))):
-    """DEMO ONLY: delete all tickets, reports, notifications and Integrity cases. Offices stay.
-    Pass confirm=DELETE to run it."""
+    # demo helper, needs confirm=DELETE
     if confirm != "DELETE":
         raise HTTPException(400, "Add ?confirm=DELETE to really delete everything.")
     demo.reset_all(db)

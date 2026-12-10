@@ -7,7 +7,6 @@ import { go } from "../router.js";
 
 const KIND = { new: "📝", duplicate: "🔗", metoo: "🙋", rejected: "✋", emergency: "🚨" };
 
-// Citizen: notifications and my reports (identified only by the anonymous token on this phone).
 export default function Activity({ initial = "notif" }) {
   const t = useT();
   const ago = useTimeAgo();

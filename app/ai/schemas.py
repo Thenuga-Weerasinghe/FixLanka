@@ -1,5 +1,4 @@
-"""Structured outputs Gemini must return. Passed as `response_schema`,
-so the backend always gets valid JSON, never free text."""
+"""Response schemas for Gemini (structured JSON output)."""
 from enum import Enum
 
 from pydantic import BaseModel, Field
@@ -84,7 +83,7 @@ class EscalationLetter(BaseModel):
     body_si: str
 
 
-# ---------------------------------------------------------------- Integrity mode
+# Integrity mode
 
 class IntegrityBody(str, Enum):
     ciaboc = "ciaboc"   # bribery or corruption by any public official

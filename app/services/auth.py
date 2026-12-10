@@ -1,10 +1,4 @@
-"""Staff login: accounts, sessions, role checks and the audit log.
-
-Citizens never log in. Staff send `Authorization: Bearer <token>` with every request.
-- officer: sees and works only on tickets of their own office
-- admin: dashboards, escalations, demo data, audit log, every office
-- investigator: only the anonymous cases of their own agency (ciaboc / npc / pnb); every case they open is logged
-"""
+"""Staff accounts, bearer-token sessions, role checks and audit log."""
 import hashlib
 import hmac
 import secrets
@@ -50,8 +44,7 @@ def create_user(db: Session, username: str, password: str, display_name: str, ro
 
 
 def seed_staff(db: Session) -> None:
-    """Demo accounts: one officer per office, one admin, one investigator per agency. Idempotent:
-    an office added later gets its officer account on the next start."""
+    """Create missing demo accounts (officer per office, admin, investigator per agency)."""
     pw = get_settings().staff_demo_password
     taken = {u for (u,) in db.query(StaffUser.username).all()}
 
@@ -129,7 +122,6 @@ def require(*roles: str):
 
 
 def check_office(user: StaffUser, office_id: int | None) -> None:
-    """Officers may only touch their own office's tickets. Admins may touch any."""
     if user.role == "officer" and user.office_id != office_id:
         raise HTTPException(403, "This ticket belongs to another office.")
 

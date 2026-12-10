@@ -1,9 +1,6 @@
-"""Decide which office owns a problem. Plain rules, no AI: routing must be exact.
+"""Category/road type -> office.
 
-Road ownership in Sri Lanka (simplified): national A/B roads -> RDA,
-provincial C/D roads -> Provincial RDA, local roads -> local council.
-Gemini only guesses the road type from the photo; when unsure we fall back
-to the local council, which can reassign it.
+Roads: A/B -> RDA, C/D -> Provincial RDA, others -> local council (also the fallback).
 """
 from datetime import datetime, timedelta, timezone
 
@@ -12,11 +9,10 @@ from sqlalchemy.orm import Session
 from ..models import Office
 from .geo import distance_m
 
-# Hours to fix, by severity (5 = most urgent). Tune per office if needed.
+# hours to fix, by severity
 DEADLINE_HOURS = {5: 24, 4: 72, 3: 7 * 24, 2: 14 * 24, 1: 30 * 24}
 
-# Which kind of office owns each category. A list = try in order (LECO first where it covers
-# the area, otherwise CEB).
+# list = try in order (LECO area first, else CEB)
 CATEGORY_OFFICE_TYPE = {
     "garbage": "local_council",
     "drains": "local_council",
@@ -46,7 +42,7 @@ def pick_office(db: Session, category: str, road_type: str, lat: float, lng: flo
         return distance_m(lat, lng, o.center_lat, o.center_lng)
 
     types = office_types_for(category, road_type)
-    for office_type in types:  # first type whose office covers this spot wins (e.g. LECO before CEB)
+    for office_type in types:
         inside = [o for o in db.query(Office).filter(Office.type == office_type).all() if dist(o) <= o.radius_km * 1000]
         if inside:
             return min(inside, key=dist)

@@ -1,11 +1,4 @@
-"""Google Agent Development Kit (ADK) agent for escalations.
-
-The agent gets two tools: list overdue tickets, and escalate one ticket.
-It decides which to escalate (e.g. skips tickets already marked fixed) and
-reports back in plain language. Needs GEMINI_API_KEY (ADK reads GOOGLE_API_KEY).
-
-Run it from the API: POST /api/admin/escalations/run?use_agent=true
-"""
+"""ADK escalation agent (POST /api/admin/escalations/run?use_agent=true)."""
 from __future__ import annotations
 
 import os

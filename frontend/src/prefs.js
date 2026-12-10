@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-// Device settings (no account needed): theme, text size, motion. Saved on this device only.
+// theme / text size / motion, stored in localStorage
 const KEY = "fixlanka_prefs";
 const DEFAULTS = { theme: "light", textSize: "normal", reduceMotion: false };
 

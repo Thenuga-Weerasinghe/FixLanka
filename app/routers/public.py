@@ -1,5 +1,4 @@
-"""Public, read-only numbers for the home screen, the city map and the transparency dashboard.
-Nothing here identifies a reporter."""
+"""Public read-only endpoints (no reporter data)."""
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends
@@ -20,7 +19,6 @@ def _aware(dt: datetime | None) -> datetime | None:
 
 @router.get("/stats")
 def stats(db: Session = Depends(get_db)):
-    """Totals, per-category counts, the live activity feed and recently fixed tickets."""
     tickets = db.query(Ticket).all()
     now = datetime.now(timezone.utc)
     fixed = [t for t in tickets if t.status == TicketStatus.FIXED and t.fixed_at]
@@ -58,7 +56,6 @@ def stats(db: Session = Depends(get_db)):
 
 @router.get("/tickets")
 def all_tickets(status: str | None = None, limit: int = 300, db: Session = Depends(get_db)):
-    """Every ticket (newest first) for the city map and the officer map."""
     q = db.query(Ticket)
     if status:
         q = q.filter(Ticket.status == status)

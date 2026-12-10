@@ -9,7 +9,6 @@ import {
   fmtDate, summaryIn,
 } from "../components/bits.jsx";
 
-// Citizen: one ticket. Before/after slider, progress, AI analysis, actions, timeline.
 export default function Ticket({ code }) {
   const t = useT();
   const { lang } = useLang();

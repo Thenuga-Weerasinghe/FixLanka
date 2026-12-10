@@ -6,7 +6,6 @@ import { TILE_ATTR, TILE_URL } from "./MapView.jsx";
 
 const pin = L.divIcon({ className: "map-pin", html: "<span></span>", iconSize: [28, 28], iconAnchor: [14, 28] });
 
-// Map with a draggable pin. Starts at the phone's GPS when allowed, otherwise the demo area.
 export default function LocationPicker({ value, onChange, height = 220 }) {
   const t = useT();
   const el = useRef(null);

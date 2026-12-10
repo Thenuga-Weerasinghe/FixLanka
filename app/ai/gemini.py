@@ -1,9 +1,4 @@
-"""Every Gemini call in the app lives here.
-
-Each function has a REAL path (Gemini API) and a MOCK path (simple rules),
-so the frontend can be built and the demo rehearsed without an API key.
-Set GEMINI_API_KEY in .env to switch to the real thing.
-"""
+"""Gemini calls. Each one has a mock fallback used when GEMINI_API_KEY is not set."""
 from __future__ import annotations
 
 import hashlib
@@ -48,7 +43,7 @@ class Media:
     mime: str
 
 
-# ---------------------------------------------------------------- client
+# client
 
 _client = None
 
@@ -65,7 +60,7 @@ RETRYABLE = {429, 500, 502, 503, 504}  # busy / rate-limited / temporary server 
 
 
 class AIUnavailable(Exception):
-    """Every model and every retry failed. The caller decides what to show the user."""
+    pass
 
 
 def _models() -> list[str]:
@@ -74,8 +69,7 @@ def _models() -> list[str]:
 
 
 async def _generate(schema: type[T], parts: list, system: str | None = None, temperature: float = 0.2) -> T:
-    """Call Gemini with retries. On 503/429 it waits (1 s, 2 s, 4 s) and retries, then tries
-    the fallback models. Raises AIUnavailable if nothing works."""
+    # retry 429/5xx with backoff, then move on to the fallback models
     import asyncio
 
     from google.genai import types
@@ -131,7 +125,7 @@ def prepare_audio(audio: Media | None) -> Media | None:
         return Media(dst.read_bytes(), "audio/wav")
 
 
-# ---------------------------------------------------------------- 1. understand a report
+# 1. understand a report
 
 async def analyze_report(text: str, photos: list[Media], audio: Media | None,
                          lat: float | None, lng: float | None) -> ReportAnalysis:
@@ -146,7 +140,7 @@ async def analyze_report(text: str, photos: list[Media], audio: Media | None,
     return await _generate(ReportAnalysis, parts, system=prompts.ANALYZE_SYSTEM)
 
 
-# ---------------------------------------------------------------- 2. find faces and plates to blur
+# 2. find faces and plates to blur
 
 async def find_sensitive_regions(photo: Media) -> SensitiveRegions:
     if settings.use_mock:
@@ -154,12 +148,12 @@ async def find_sensitive_regions(photo: Media) -> SensitiveRegions:
     return await _generate(SensitiveRegions, [photo, prompts.SENSITIVE_PROMPT], temperature=0)
 
 
-# ---------------------------------------------------------------- 3. same problem?
+# 3. same problem?
 
 async def compare_same_issue(existing: Media | None, new: Media | None, category: str, distance_m: float,
                              existing_summary: str, new_summary: str) -> DuplicateCheck:
     if settings.use_mock or existing is None or new is None:
-        # Without two photos, rely on distance: very close + same category = same problem.
+        # no photos to compare, so go by distance
         same = distance_m <= min(settings.duplicate_radius_m, 25)
         if settings.use_mock and existing is not None and new is not None:
             same = distance_m <= settings.duplicate_radius_m
@@ -169,7 +163,7 @@ async def compare_same_issue(existing: Media | None, new: Media | None, category
     return await _generate(DuplicateCheck, [prompt, existing, new], temperature=0)
 
 
-# ---------------------------------------------------------------- 4. is it really fixed?
+# 4. is it really fixed?
 
 async def verify_fix(before: Media | None, after: Media, category: str, summary: str,
                      distance_m: float | None) -> FixVerdict:
@@ -180,7 +174,7 @@ async def verify_fix(before: Media | None, after: Media, category: str, summary:
     return await _generate(FixVerdict, [prompt, before, after], temperature=0)
 
 
-# ---------------------------------------------------------------- 5. escalation letter
+# 5. escalation letter
 
 async def write_escalation_letter(**ticket_info) -> EscalationLetter:
     if not settings.use_mock:
@@ -198,7 +192,7 @@ async def write_escalation_letter(**ticket_info) -> EscalationLetter:
     return EscalationLetter(subject=f"Overdue repair: {t['code']} - {t['title']}", body_en=body,
                             body_si="(Sinhala letter is generated when GEMINI_API_KEY is set.)")
 
-# ---------------------------------------------------------------- 6. Integrity mode
+# 6. Integrity mode
 
 async def extract_integrity(conversation: str, audio: Media | None) -> IntegrityExtraction:
     if settings.use_mock:
@@ -231,7 +225,7 @@ async def write_complaint(body_name: str, code: str, facts: dict) -> ComplaintLe
                            body_si="(Sinhala version is generated when GEMINI_API_KEY is set.)")
 
 
-# ---------------------------------------------------------------- mock rules
+# mock rules
 
 _KEYWORDS = {  # most specific first: "water pipe leaking on the road" is a water leak, not a road
     Category.public_health: ["mosquito", "dengue", "stagnant", "food stall", "dead dog", "dead animal", "ඩෙංගු", "මදුරු",
@@ -290,7 +284,7 @@ def _mock_analyze(text: str, photos: list[Media], audio: Media | None) -> Report
 
 
 def _pixel_diff(a: bytes, b: bytes) -> float:
-    """Average grey-level difference (0-255) between two photos shrunk to 32x32."""
+    """Mean grey-level difference of two 32x32 thumbnails (0-255)."""
     import io
 
     from PIL import Image, ImageChops, ImageStat
@@ -299,7 +293,6 @@ def _pixel_diff(a: bytes, b: bytes) -> float:
 
 
 def _mock_verify(before: Media | None, after: Media) -> FixVerdict:
-    """Mock rule: an 'after' photo that looks (almost) the same as the 'before' photo is a fake fix."""
     same = False
     if before is not None:
         try:

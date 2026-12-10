@@ -1,9 +1,4 @@
-"""Integrity mode: anonymous complaints about bribery or misconduct by officials.
-
-The app never decides guilt and never publishes anything. It interviews the citizen,
-builds a clean complaint for the right investigating body (CIABOC or the National Police
-Commission), and lets the citizen send it themselves.
-"""
+"""Integrity mode: anonymous bribery / police / drug reports."""
 from __future__ import annotations
 
 import hashlib
@@ -46,7 +41,7 @@ FALSE_COMPLAINT_WARNING = ("Making a false complaint is an offence. Only report 
                            "The investigating body, not this app, decides what happened.")
 _ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
-# Rate limit kept in memory only (IP addresses are never written to the database).
+# in-memory rate limit; IPs are not persisted
 _recent: dict[str, deque] = defaultdict(deque)
 MAX_NEW_CASES_PER_HOUR = 5
 
@@ -80,7 +75,6 @@ def _messages(db: Session, c: IntegrityCase) -> list:
 
 
 def _new_replies(db: Session, c: IntegrityCase) -> int:
-    """Reporter messages that arrived after the investigators last wrote."""
     count = 0
     for m in reversed(_messages(db, c)):
         if m.sender != "reporter":
@@ -101,7 +95,6 @@ def _add_message(db: Session, c: IntegrityCase, sender: str, text: str) -> None:
 
 
 def reporter_reply(db: Session, c: IntegrityCase, text: str) -> dict:
-    """The anonymous reporter answers the investigators (only possible with code + PIN)."""
     if c.status != "sent":
         raise HTTPException(409, "Send your report first; then you can message the investigators here.")
     _add_message(db, c, "reporter", text)
@@ -140,7 +133,6 @@ def _for_agency(db: Session, user, code: str) -> IntegrityCase:
 
 
 def _approx(v: float | None) -> float | None:
-    """Round to 3 decimals (~110 m) so the stored point is an area, not a doorstep."""
     return None if v is None else round(float(v), 3)
 
 
@@ -261,10 +253,7 @@ async def finalize(db: Session, c: IntegrityCase) -> dict:
 
 
 def submit_anonymously(db: Session, c: IntegrityCase) -> dict:
-    """Deliver the report through FixLanka's own channel, so the agency never sees the citizen's email
-    or phone. In this build it lands in the investigators' inbox (#/investigator); in production the
-    server would also forward it from FixLanka's own address / the agency's API. Nothing about the
-    sender is stored: no IP, no device, no account."""
+    # goes to the investigator inbox; TODO: forward to the agency's own channel
     if c.status not in ("prepared", "sent"):
         raise HTTPException(409, "Prepare the complaint first.")
     from datetime import datetime, timezone
@@ -291,7 +280,6 @@ def _visible(db: Session, agency: str | None):
 
 
 def investigator_list(db: Session, agency: str | None) -> list[dict]:
-    """Summaries only (no conversation, no contact). The full case is behind investigator_open, which is logged."""
     out = []
     for c in _visible(db, agency).all():
         full = case_json(db, c, for_investigator=True)

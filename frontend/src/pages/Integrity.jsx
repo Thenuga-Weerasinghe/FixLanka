@@ -20,8 +20,7 @@ const TOPICS = [
   { id: "help", icon: "🤝", title: "topicHelp", sub: "topicHelpSub" },
 ];
 
-// Leaves instantly for a harmless page and drops this page from history (Back won't return).
-// Also: press Esc twice.
+// quick exit (also Esc twice)
 export function QuickExit() {
   const t = useT();
   const leave = () => {
@@ -48,7 +47,6 @@ export function QuickExit() {
 
 const INV_STEPS = [["sent", "invSent"], ["received", "invReceived"], ["investigating", "invInvestigating"], ["closed", "invClosed"]];
 
-// After sending: where the case is, plus an anonymous two-way mailbox with the investigators.
 function Tracker({ kase, pin, onUpdate, t }) {
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
@@ -115,8 +113,6 @@ function HelpPanel({ t, onBack }) {
   );
 }
 
-// Integrity mode: anonymous complaint about bribery or misconduct. Nothing is stored on the phone:
-// the citizen keeps the case code + PIN. No photo or evidence needed.
 export default function Integrity() {
   const t = useT();
   const [step, setStep] = useState("intro");

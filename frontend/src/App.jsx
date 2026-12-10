@@ -116,7 +116,7 @@ export default function App() {
   useEffect(() => { api.health().then((h) => setAiMode(h.ai_mode)).catch(() => setAiMode("offline")); }, []);
   useEffect(() => { if (route[0] === "activity") setUnread(0); }, [route]);
 
-  // The "phone buzzes" moment: poll for new notifications every 6 seconds.
+  // poll notifications
   useEffect(() => {
     if (staff) return undefined;
     const tick = async () => {
@@ -151,7 +151,6 @@ export default function App() {
     default: page = <Home />;
   }
 
-  // Staff pages need the right sign-in. The server checks too; this just shows the right screen.
   if ((PAGE_ROLES[route[0]] && route[0] !== "staff") || route[0] === "login") {
     if (!user) page = <Login next={route[0] === "login" ? "" : route.join("/")} />;
     else if (route[0] === "login") page = <Staff user={user} />;

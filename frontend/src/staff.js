@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { getStaff } from "./api.js";
 
-// Who is signed in on the staff side. Re-renders when they sign in or out.
 export function useStaff() {
   const [s, setS] = useState(getStaff);
   useEffect(() => {
@@ -13,7 +12,6 @@ export function useStaff() {
   return s?.user || null;
 }
 
-// Which roles may open which staff page.
 export const PAGE_ROLES = {
   staff: ["officer", "admin", "investigator"],
   officer: ["officer", "admin"],

@@ -22,7 +22,6 @@ const QUICK = {
   other: "Public facility damaged",
 };
 
-// Citizen: a 3-step wizard (photo -> describe -> location), an AI scanning screen, then the result.
 export default function Report() {
   const t = useT();
   const [step, setStep] = useState(0);
@@ -50,7 +49,6 @@ export default function Report() {
     try {
       const res = await api.report({ ...loc, text, photos, audio });
       setToken(res.reporter_token);
-      // let the scan animation finish its steps so it reads as a process, not a flash
       const wait = Math.max(0, 3200 - (Date.now() - started));
       setTimeout(() => { setResult(res); setBusy(false); }, wait);
     } catch (err) {

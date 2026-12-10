@@ -9,7 +9,6 @@ const HELP_LINES = [
   ["117", "Disaster Management Centre"], ["1927", "Drug help (NDDCB)"], ["1954", "Bribery Commission"],
 ];
 
-// Slide-in menu: places, settings (language, theme, text size, motion), help lines, privacy.
 export function Drawer({ open, onClose, staff }) {
   const t = useT();
   const { lang, setLang } = useLang();
@@ -98,7 +97,6 @@ export function Drawer({ open, onClose, staff }) {
   );
 }
 
-// Desktop menu bar links (hidden on phones, where the tab bar + drawer do the job).
 export function MenuBar({ route }) {
   const t = useT();
   const item = (path, label) => <a href={`#/${path}`} className={route[0] === path ? "on" : ""}>{label}</a>;

@@ -1,4 +1,3 @@
-// Small shared UI pieces: icons, pills, meters, counters, the before/after slider.
 import { useEffect, useRef, useState } from "react";
 import { media } from "../api.js";
 import { useT } from "../i18n.js";
@@ -13,7 +12,6 @@ export const CATEGORY_COLOR = {
   railway: "#7c2d12", traffic: "#b91c1c", other: "#6d28d9",
 };
 
-// Hand-drawn line icons (from the Lovable "Monsoon Paper" design), shared by the UI and map markers.
 const CAT_PATHS = {
   roads: "M3 7h18M3 18h18M6 12c2-3 10-3 12 0s-2 4-6 4-8-1-6-4ZM5 3l1 2m12-2-1 2M4 21l1-2m14 2-1-2",
   garbage: "M9 3h6l-1 4 4 4 2 8c0 2-16 2-16 0l2-8 4-4-1-4ZM9 7h6M9 12l-1 5m7-5 1 5",
@@ -40,7 +38,6 @@ export function CatIcon({ c, size }) {
   );
 }
 
-// Round rubber ink stamp ("AI VERIFIED", "NOT FIXED").
 export function InkStamp({ children, tone = "", big = false }) {
   return <em className={`ink-stamp ${tone} ${big ? "big" : ""}`}>{children}</em>;
 }
@@ -54,7 +51,7 @@ export function statusColor(t) {
   return "var(--brand)";
 }
 
-// ---------- icons (inline SVG, inherit currentColor) ----------
+// icons (inline SVG, inherit currentColor)
 const P = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
   map: "M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14",
@@ -107,7 +104,7 @@ export function Logo({ size = 30 }) {
   );
 }
 
-// ---------- status & meters ----------
+// status & meters
 export function StatusPill({ ticket }) {
   const t = useT();
   return (
@@ -158,7 +155,7 @@ export function CountUp({ value, decimals = 0, duration = 900 }) {
   return <span>{n.toFixed(decimals)}</span>;
 }
 
-// ---------- progress stepper for a ticket ----------
+// progress stepper for a ticket
 export function Stepper({ ticket }) {
   const t = useT();
   const ev = (type) => (ticket.timeline || []).find((e) => e.type === type);
@@ -182,7 +179,7 @@ export function Stepper({ ticket }) {
   );
 }
 
-// ---------- before / after slider ----------
+// before / after slider
 export function BeforeAfter({ before, after, box, beforeLabel = "Before", afterLabel = "After" }) {
   const [x, setX] = useState(50);
   const el = useRef(null);
@@ -209,7 +206,7 @@ export function BeforeAfter({ before, after, box, beforeLabel = "Before", afterL
   );
 }
 
-// ---------- art tile for tickets without a photo ----------
+// art tile for tickets without a photo
 export function CategoryArt({ category, fixed, small }) {
   const c = CATEGORY_COLOR[category] || "#f5a524";
   return (
@@ -220,7 +217,7 @@ export function CategoryArt({ category, fixed, small }) {
   );
 }
 
-// ---------- text helpers ----------
+// text helpers
 export function summaryIn(ticket, lang) {
   const s = ticket.summary || {};
   return s[lang] && !s[lang].startsWith("[MOCK]") ? s[lang] : s.en;
